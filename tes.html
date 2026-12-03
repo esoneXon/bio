@@ -864,7 +864,7 @@
       const c = document.createElement('canvas'), ctx = c.getContext('2d');
       ctx.font = '700 44px ' + font;
       const lines = wrapLines(ctx, it.name, W - 2 * P).slice(0, 3);
-      const nameH = lines.length * 56, iy = P + nameH + 24, sy = iy + imgH + 24;
+      const nameH = lines.length * 56, iy = P + nameH + 24, by = iy + imgH + 24, bh = 190, sy = by + bh + 24;
       c.width = W; c.height = sy + stockH + P;
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
       ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#0f172a'; ctx.font = '700 44px ' + font;
@@ -881,6 +881,18 @@
           ctx.fillText('Tidak ada gambar', W / 2, iy + imgH / 2);
         }
         ctx.restore();
+        // Kotak barcode
+        ctx.fillStyle = '#f8fafc'; roundRectPath(ctx, P, by, W - 2 * P, bh, 24); ctx.fill();
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.stroke();
+        try {
+          const bcv = document.createElement('canvas');
+          JsBarcode(bcv, it.barcode, { format: "CODE128", lineColor: "#0f172a", background: "#f8fafc", width: 3, height: 100, displayValue: true, fontSize: 28, margin: 10 });
+          const k = Math.min((W - 2 * P - 40) / bcv.width, (bh - 20) / bcv.height, 1.5), bw2 = bcv.width * k, bh2 = bcv.height * k;
+          ctx.drawImage(bcv, P + (W - 2 * P - bw2) / 2, by + (bh - bh2) / 2, bw2, bh2);
+        } catch (e) {
+          ctx.fillStyle = '#0f172a'; ctx.font = '600 32px monospace'; ctx.textBaseline = 'middle';
+          ctx.fillText(it.barcode, W / 2, by + bh / 2);
+        }
         ctx.fillStyle = '#eef2ff'; roundRectPath(ctx, P, sy, W - 2 * P, stockH, 24); ctx.fill();
         ctx.fillStyle = '#4338ca'; ctx.font = '700 56px ' + font; ctx.textBaseline = 'middle';
         ctx.fillText('Stok: ' + it.qty, W / 2, sy + stockH / 2);
