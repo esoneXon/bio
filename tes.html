@@ -28,7 +28,7 @@
       font-family: 'Inter', sans-serif;
     }
     
-    /* Style Blur Barcode */
+    /* Style Blur Barcode (Default Blur) */
     .barcode-blur {
       filter: blur(6px);
       opacity: 0.35;
@@ -85,10 +85,10 @@
       <!-- Tombol Ekspor Top Nav -->
       <div class="flex items-center gap-2 w-full sm:w-auto">
         <button onclick="exportToPDF()" class="flex-1 sm:flex-none px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white rounded-lg text-sm font-medium transition flex items-center justify-center gap-2 shadow">
-          <i class="fa-solid fa-file-pdf"></i> Ekspor PDF
+          <i class="fa-solid fa-file-pdf"></i> Ekspor .pdf
         </button>
         <button onclick="exportToRawHTML()" class="flex-1 sm:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition flex items-center justify-center gap-2 shadow">
-          <i class="fa-solid fa-file-code"></i> Ekspor HTML Mentah
+          <i class="fa-solid fa-file-code"></i> Ekspor .html
         </button>
       </div>
     </div>
@@ -97,9 +97,31 @@
   <!-- Main Content -->
   <main class="flex-grow max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
     
-    <!-- Left Column: Scanner Ringkas & Form Control -->
+    <!-- Left Column: Controls, Camera & Voice -->
     <section class="lg:col-span-4 flex flex-col gap-6 no-print">
       
+      <!-- Card Switch Voice Note / Input Suara -->
+      <div class="bg-gradient-to-r from-indigo-900 to-slate-900 text-white rounded-2xl shadow-sm border border-indigo-800 p-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div id="voiceMicIcon" class="p-2.5 bg-indigo-800 text-indigo-300 rounded-xl">
+              <i class="fa-solid fa-microphone text-lg"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold flex items-center gap-1.5">
+                Input Suara (Voice Note)
+              </h2>
+              <p class="text-[11px] text-indigo-200">Katakan <code class="bg-indigo-950 px-1 py-0.5 rounded text-amber-300">"... ok"</code> / <code class="bg-indigo-950 px-1 py-0.5 rounded text-amber-300">"... okay"</code> untuk autosubmit</p>
+            </div>
+          </div>
+          <!-- Toggle Switch -->
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="voiceModeToggle" onchange="toggleVoiceMode(this.checked)" class="sr-only peer">
+            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+          </label>
+        </div>
+      </div>
+
       <!-- Card Camera Scanner Ringkas -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
         <div class="flex items-center justify-between mb-3">
@@ -147,7 +169,7 @@
         </div>
       </div>
 
-      <!-- Quick Manual Input Accordion / Optional -->
+      <!-- Input Manual -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
         <h2 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
           <i class="fa-solid fa-keyboard text-indigo-600"></i> Input Manual (Opsional)
@@ -211,7 +233,7 @@
             <h2 class="text-lg font-semibold text-slate-800 flex items-center gap-2">
               <i class="fa-solid fa-list-check text-indigo-600"></i> Daftar Stok Barang
             </h2>
-            <p class="text-xs text-slate-400">Klik pada barcode untuk membuka efek blur (Hanya 1 yang jelas).</p>
+            <p class="text-xs text-slate-400">Klik barcode untuk menampilkan visual jelas (Hanya 1 barcode yang unblur).</p>
           </div>
           
           <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -255,11 +277,17 @@
   <!-- MODAL DIALOG STEP 1: INPUT NAMA BARANG -->
   <div id="modalStep1" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-100">
-      <div class="flex items-center gap-3 mb-4">
-        <div class="p-2 bg-indigo-100 text-indigo-600 rounded-lg text-lg font-bold">1/2</div>
-        <div>
-          <h3 class="text-base font-bold text-slate-800">Scan Berhasil!</h3>
-          <p class="text-xs text-slate-500">Hasil Scan Barcode: <span id="modalBarcodeDisplay" class="font-mono font-bold text-indigo-600"></span></p>
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-3">
+          <div class="p-2 bg-indigo-100 text-indigo-600 rounded-lg text-lg font-bold">1/2</div>
+          <div>
+            <h3 class="text-base font-bold text-slate-800">Scan Berhasil!</h3>
+            <p class="text-xs text-slate-500">Hasil Scan Barcode: <span id="modalBarcodeDisplay" class="font-mono font-bold text-indigo-600"></span></p>
+          </div>
+        </div>
+        <!-- Status Mikrofon Listening Step 1 -->
+        <div id="voiceStatusStep1" class="hidden items-center gap-1.5 bg-rose-50 border border-rose-200 text-rose-600 px-2.5 py-1 rounded-full text-xs font-semibold animate-pulse">
+          <i class="fa-solid fa-microphone text-rose-500"></i> Mendengarkan...
         </div>
       </div>
       <form onsubmit="handleStep1Submit(event)">
@@ -281,11 +309,17 @@
   <!-- MODAL DIALOG STEP 2: INPUT STOK BARANG -->
   <div id="modalStep2" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-100">
-      <div class="flex items-center gap-3 mb-4">
-        <div class="p-2 bg-emerald-100 text-emerald-600 rounded-lg text-lg font-bold">2/2</div>
-        <div>
-          <h3 class="text-base font-bold text-slate-800">Input Jumlah Stok</h3>
-          <p class="text-xs text-slate-500">Barang: <span id="modalNameDisplay" class="font-bold text-slate-700"></span></p>
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-3">
+          <div class="p-2 bg-emerald-100 text-emerald-600 rounded-lg text-lg font-bold">2/2</div>
+          <div>
+            <h3 class="text-base font-bold text-slate-800">Input Jumlah Stok</h3>
+            <p class="text-xs text-slate-500">Barang: <span id="modalNameDisplay" class="font-bold text-slate-700"></span></p>
+          </div>
+        </div>
+        <!-- Status Mikrofon Listening Step 2 -->
+        <div id="voiceStatusStep2" class="hidden items-center gap-1.5 bg-rose-50 border border-rose-200 text-rose-600 px-2.5 py-1 rounded-full text-xs font-semibold animate-pulse">
+          <i class="fa-solid fa-microphone text-rose-500"></i> Mendengarkan...
         </div>
       </div>
       <form onsubmit="handleStep2Submit(event)">
@@ -315,26 +349,154 @@
   <script>
     // State Aplikasi
     let stockList = JSON.parse(localStorage.getItem('stockData')) || [];
-    let activeUnblurredIndex = null; // Menyimpan index barcode yang tidak diblur
+    let activeUnblurredIndex = null; // Single unblurred index state
     let html5QrcodeScanner = null;
     let isScannerRunning = false;
 
-    // Temporary Scan Data State
+    // Voice Recognition State
+    let isVoiceModeActive = false;
+    let recognition = null;
+    let currentVoiceStep = 0; // 0: inactive, 1: name, 2: qty
+
+    // Temp Scan State
     let currentScannedBarcode = "";
     let currentScannedName = "";
 
     window.onload = function() {
       renderTable();
       updateStats();
+      initSpeechRecognition();
       document.getElementById('printDate').innerText = new Date().toLocaleDateString('id-ID', {
         weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
       });
 
-      // Otomatis minta izin kamera saat pertama dibuka jika memungkinkan
+      // Buka kamera otomatis jika diizinkan browser
       startScanner();
     };
 
-    // FUNGSIONALITAS SCANNER KAMERA
+    // INISIALISASI WEB SPEECH RECOGNITION API
+    function initSpeechRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        console.warn("Browser tidak mendukung SpeechRecognition API.");
+        document.getElementById('voiceModeToggle').disabled = true;
+        return;
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = 'id-ID';
+
+      recognition.onresult = function(event) {
+        if (!isVoiceModeActive || currentVoiceStep === 0) return;
+
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          let transcript = event.results[i][0].transcript.trim();
+          let transcriptLower = transcript.toLowerCase();
+
+          // Deteksi ucapan akhiran "ok" / "okay"
+          if (/\b(ok|okay)$/i.test(transcriptLower)) {
+            let cleanText = transcript.replace(/\b(ok|okay)$/gi, '').trim();
+
+            if (currentVoiceStep === 1) {
+              if (cleanText.length > 0) {
+                document.getElementById('modalNameInput').value = cleanText;
+                stopVoiceListening();
+                handleStep1Submit(new Event('submit'));
+              }
+            } else if (currentVoiceStep === 2) {
+              let parsedQty = parseNumberFromSpeech(cleanText);
+              if (parsedQty > 0) {
+                document.getElementById('modalQtyInput').value = parsedQty;
+                stopVoiceListening();
+                handleStep2Submit(new Event('submit'));
+              }
+            }
+          } else {
+            // Live typing feedback
+            if (currentVoiceStep === 1) {
+              document.getElementById('modalNameInput').value = transcript;
+            } else if (currentVoiceStep === 2) {
+              let liveNum = parseNumberFromSpeech(transcript);
+              if (liveNum > 0) document.getElementById('modalQtyInput').value = liveNum;
+            }
+          }
+        }
+      };
+
+      recognition.onerror = function(event) {
+        console.warn("Voice Recognition Error: ", event.error);
+      };
+
+      recognition.onend = function() {
+        if (isVoiceModeActive && currentVoiceStep > 0) {
+          try { recognition.start(); } catch(e) {}
+        }
+      };
+    }
+
+    function toggleVoiceMode(enabled) {
+      isVoiceModeActive = enabled;
+      const micIcon = document.getElementById('voiceMicIcon');
+      if (enabled) {
+        micIcon.className = "p-2.5 bg-emerald-500 text-white rounded-xl shadow-md";
+        showToast("Mode Input Suara Aktif", "success");
+      } else {
+        micIcon.className = "p-2.5 bg-indigo-800 text-indigo-300 rounded-xl";
+        stopVoiceListening();
+        showToast("Mode Input Suara Nonaktif", "success");
+      }
+    }
+
+    function startVoiceListening(step) {
+      if (!isVoiceModeActive || !recognition) return;
+      currentVoiceStep = step;
+
+      const badge1 = document.getElementById('voiceStatusStep1');
+      const badge2 = document.getElementById('voiceStatusStep2');
+
+      if (step === 1) {
+        badge1.classList.remove('hidden');
+        badge1.classList.add('flex');
+        badge2.classList.add('hidden');
+      } else if (step === 2) {
+        badge2.classList.remove('hidden');
+        badge2.classList.add('flex');
+        badge1.classList.add('hidden');
+      }
+
+      try { recognition.start(); } catch (e) {}
+    }
+
+    function stopVoiceListening() {
+      currentVoiceStep = 0;
+      document.getElementById('voiceStatusStep1').classList.add('hidden');
+      document.getElementById('voiceStatusStep2').classList.add('hidden');
+      if (recognition) {
+        try { recognition.stop(); } catch(e) {}
+      }
+    }
+
+    function parseNumberFromSpeech(text) {
+      if (!text) return 1;
+      let num = parseInt(text.replace(/[^0-9]/g, ''));
+      if (!isNaN(num) && num > 0) return num;
+
+      const numberMap = {
+        'satu': 1, 'dua': 2, 'tiga': 3, 'empat': 4, 'lima': 5,
+        'enam': 6, 'tujuh': 7, 'delapan': 8, 'sembilan': 9, 'sepuluh': 10,
+        'sebelas': 11, 'dua belas': 12, 'lima belas': 15, 'dua puluh': 20
+      };
+      
+      let lower = text.toLowerCase();
+      for (let word in numberMap) {
+        if (lower.includes(word)) return numberMap[word];
+      }
+      return 1;
+    }
+
+    // SCANNER KAMERA CONTROLS
     function startScanner() {
       if (isScannerRunning) return;
 
@@ -360,7 +522,7 @@
         badge.innerText = "Kamera Aktif";
         badge.className = "text-[10px] px-2 py-0.5 rounded-full font-semibold bg-emerald-100 text-emerald-700";
       }).catch(err => {
-        console.warn("Gagal otomatis start kamera:", err);
+        console.warn("Gagal start kamera:", err);
         badge.innerText = "Kamera Nonaktif";
         badge.className = "text-[10px] px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-700";
       });
@@ -368,17 +530,13 @@
 
     function pauseScanner() {
       if (html5QrcodeScanner && isScannerRunning) {
-        try {
-          html5QrcodeScanner.pause(true);
-        } catch(e) {}
+        try { html5QrcodeScanner.pause(true); } catch(e) {}
       }
     }
 
     function resumeScanner() {
       if (html5QrcodeScanner && isScannerRunning) {
-        try {
-          html5QrcodeScanner.resume();
-        } catch(e) {}
+        try { html5QrcodeScanner.resume(); } catch(e) {}
       } else {
         startScanner();
       }
@@ -397,32 +555,28 @@
       }
     }
 
-    // Callback Callback ketika barcode terdeteksi
     function onScanSuccess(decodedText) {
-      // 1. Pause scanner agar tidak menembak scan berulang
       pauseScanner();
-
       currentScannedBarcode = decodedText.trim();
       
-      // Cek apakah item sudah ada sebelumnya untuk pre-fill nama jika ada
       const existing = stockList.find(item => item.barcode === currentScannedBarcode);
       
       document.getElementById('modalBarcodeDisplay').innerText = currentScannedBarcode;
       const nameInput = document.getElementById('modalNameInput');
       nameInput.value = existing ? existing.name : '';
 
-      // Tampilkan Modal Step 1
       document.getElementById('modalStep1').classList.remove('hidden');
       setTimeout(() => nameInput.focus(), 100);
+
+      startVoiceListening(1);
     }
 
     function onScanError(err) {
-      // frame error silent ignore
+      // ignore frame errors
     }
 
-    // Modal Step 1 Submit (Nama Barang)
     function handleStep1Submit(e) {
-      e.preventDefault();
+      if (e) e.preventDefault();
       currentScannedName = document.getElementById('modalNameInput').value.trim();
 
       document.getElementById('modalStep1').classList.add('hidden');
@@ -431,21 +585,20 @@
       const qtyInput = document.getElementById('modalQtyInput');
       qtyInput.value = 1;
 
-      // Tampilkan Modal Step 2
       document.getElementById('modalStep2').classList.remove('hidden');
       setTimeout(() => {
         qtyInput.focus();
         qtyInput.select();
       }, 100);
+
+      startVoiceListening(2);
     }
 
-    // Modal Step 2 Submit (Stok Barang) & Save
     function handleStep2Submit(e) {
-      e.preventDefault();
-      const qty = parseInt(document.getElementById('modalQtyInput').value);
+      if (e) e.preventDefault();
+      const qty = parseInt(document.getElementById('modalQtyInput').value) || 1;
       const timestamp = new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' });
 
-      // Simpan Data
       const existingIndex = stockList.findIndex(item => item.barcode === currentScannedBarcode);
       if (existingIndex !== -1) {
         stockList[existingIndex].qty += qty;
@@ -461,20 +614,20 @@
         showToast("Barang baru berhasil ditambahkan!", "success");
       }
 
+      stopVoiceListening();
       saveAndRefresh();
       document.getElementById('modalStep2').classList.add('hidden');
 
-      // 3. Resume scanner untuk siklus scan selanjutnya
       resumeScanner();
     }
 
     function cancelScanFlow() {
+      stopVoiceListening();
       document.getElementById('modalStep1').classList.add('hidden');
       document.getElementById('modalStep2').classList.add('hidden');
       resumeScanner();
     }
 
-    // Input Manual
     function handleManualSubmit(e) {
       e.preventDefault();
       const barcode = document.getElementById('manualBarcode').value.trim();
@@ -495,7 +648,7 @@
       e.target.reset();
     }
 
-    // RENDER TABEL & LOGIKA BARCODE BLUR (Single Unblur)
+    // RENDER TABEL & BARCODE BLUR SYSTEM
     function renderTable() {
       const tbody = document.getElementById('stockTableBody');
       const emptyState = document.getElementById('emptyState');
@@ -522,7 +675,7 @@
         tr.innerHTML = `
           <td class="py-3 px-3 text-xs font-semibold text-slate-500">${index + 1}</td>
           <td class="py-3 px-3">
-            <div onclick="toggleBarcodeBlur(${actualIndex})" class="cursor-pointer inline-block bg-slate-50 p-1.5 rounded-xl border border-slate-200 hover:border-indigo-300 transition" title="Klik untuk memperjelas / me-blur">
+            <div onclick="toggleBarcodeBlur(${actualIndex})" class="cursor-pointer inline-block bg-slate-50 p-1.5 rounded-xl border border-slate-200 hover:border-indigo-300 transition" title="Klik untuk unblur/blur">
               <svg id="barcode-img-${actualIndex}" class="max-w-[150px] h-auto ${isClear ? 'barcode-clear' : 'barcode-blur'}"></svg>
             </div>
           </td>
@@ -545,7 +698,7 @@
 
         tbody.appendChild(tr);
 
-        // Generate visual barcode SVG
+        // Render barcode SVG via JsBarcode
         try {
           JsBarcode(`#barcode-img-${actualIndex}`, item.barcode, {
             format: "CODE128",
@@ -562,19 +715,16 @@
       });
     }
 
-    // Logika Toggle Klik Barcode Blur (Hanya 1 Barcode yang Jelas)
+    // Toggle 1 Unblur Barcode
     function toggleBarcodeBlur(index) {
       if (activeUnblurredIndex === index) {
-        // Jika barcode yang diklik sudah jelas, kembalikan semua ke posisi blur
         activeUnblurredIndex = null;
       } else {
-        // Atur index barcode yang diklik menjadi jelas, sisanya otomatis ter-blur
         activeUnblurredIndex = index;
       }
       renderTable();
     }
 
-    // Save LocalStorage & Update UI
     function saveAndRefresh() {
       localStorage.setItem('stockData', JSON.stringify(stockList));
       renderTable();
@@ -644,7 +794,7 @@
       }
     }
 
-    // EKSPOR KE PDF
+    // 1. EKSPOR KE PDF (.pdf)
     function exportToPDF() {
       if (stockList.length === 0) {
         showToast("Tidak ada data untuk diekspor!", "error");
@@ -661,17 +811,17 @@
         jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
       };
 
-      showToast("Menyiapkan PDF...", "success");
+      showToast("Menyiapkan dokumen PDF...", "success");
       html2pdf().set(opt).from(element).save().then(() => {
-        showToast(`PDF (${fileName}) berhasil diunduh!`, "success");
+        showToast(`Dokumen .pdf (${fileName}) berhasil diunduh!`, "success");
       });
     }
 
-    // EKSPOR KE FILE HTML MENTAH MANDIRI
+    // 2. EKSPOR KE FILE HTML MENTAH (.html)
     function exportToRawHTML() {
       const fileName = `${getCustomFileName()}.html`;
       
-      // Meng-update script data bawaan pada file yang diekspor agar state tersimpan penuh
+      // Mengamankan seluruh DOM HTML beserta isi data terkini
       const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
 
       const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8;' });
@@ -684,7 +834,7 @@
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      showToast(`File HTML (${fileName}) berhasil diekspor!`, "success");
+      showToast(`File mandiri .html (${fileName}) berhasil diekspor!`, "success");
     }
   </script>
 </body>
