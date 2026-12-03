@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aplikasi Manajemen Stok Barang & Barcode</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- html5-qrcode untuk Scanner Kamera -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  
+  <!-- JsBarcode untuk Visualisasi Barcode -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  
+  <!-- html2pdf.js untuk Ekspor PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <!-- Google Font: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    /* Style cetak PDF khusus */
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      body {
+        background: #fff !important;
+        color: #000 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header / Navbar -->
+  <header class="bg-indigo-600 text-white shadow-md no-print">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+      <div class="flex items-center gap-3">
+        <div class="p-2 bg-indigo-500 rounded-lg">
+          <i class="fa-solid fa-boxes-stacked text-2xl"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold leading-tight">StockMaster Barcode</h1>
+          <p class="text-xs text-indigo-200">Manajemen Stok Barang & Visualisasi Barcode</p>
+        </div>
+      </div>
+      
+      <!-- Tombol Ekspor Top Nav -->
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <button onclick="exportToPDF()" class="flex-1 sm:flex-none px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white rounded-lg text-sm font-medium transition flex items-center justify-center gap-2 shadow">
+          <i class="fa-solid fa-file-pdf"></i> Ekspor PDF
+        </button>
+        <button onclick="exportToRawHTML()" class="flex-1 sm:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition flex items-center justify-center gap-2 shadow">
+          <i class="fa-solid fa-file-code"></i> Ekspor HTML Mentah
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-grow max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    
+    <!-- Left Column: Form Input & Scanner -->
+    <section class="lg:col-span-5 flex flex-col gap-6 no-print">
+      
+      <!-- Card Input Barang -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <h2 class="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-square-plus text-indigo-600"></i> Form Input Stok Barang
+        </h2>
+
+        <!-- Area Camera Scanner (Hidden default) -->
+        <div id="scanner-container" class="hidden mb-4 p-3 bg-slate-900 rounded-xl relative">
+          <div id="reader" class="w-full overflow-hidden rounded-lg"></div>
+          <button type="button" onclick="stopScanner()" class="mt-3 w-full py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-sm font-medium transition">
+            <i class="fa-solid fa-xmark"></i> Tutup Scanner
+          </button>
+        </div>
+
+        <form id="stockForm" onsubmit="handleFormSubmit(event)" class="space-y-4">
+          <input type="hidden" id="editIndex" value="-1">
+
+          <!-- Input Barcode -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Kode Barcode</label>
+            <div class="flex gap-2">
+              <div class="relative flex-1">
+                <input type="text" id="barcodeInput" required placeholder="Scan atau ketik nomor barcode..." 
+                  class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
+                  oninput="previewBarcode()">
+                <i class="fa-solid fa-barcode absolute left-3 top-3.5 text-slate-400"></i>
+              </div>
+              <button type="button" onclick="startScanner()" class="px-3.5 py-2.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 rounded-xl text-sm font-semibold transition flex items-center gap-1.5 border border-indigo-200">
+                <i class="fa-solid fa-camera"></i> Scan
+              </button>
+            </div>
+          </div>
+
+          <!-- Preview Barcode Visual (JsBarcode Canvas) -->
+          <div class="p-3 bg-slate-50 border border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center min-h-[90px]">
+            <svg id="barcodePreview" class="max-w-full hidden"></svg>
+            <span id="barcodePlaceholder" class="text-xs text-slate-400 flex items-center gap-1.5">
+              <i class="fa-solid fa-eye"></i> Visualisasi Barcode akan muncul di sini
+            </span>
+          </div>
+
+          <!-- Input Nama Barang -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Nama Barang</label>
+            <input type="text" id="nameInput" required placeholder="Contoh: Kopi Susu 250ml" 
+              class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+          </div>
+
+          <!-- Input Jumlah Stok -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Jumlah Stok</label>
+            <input type="number" id="qtyInput" required min="1" placeholder="Masukkan jumlah stok..." 
+              class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex gap-2 pt-2">
+            <button type="submit" id="submitBtn" class="flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-medium text-sm transition shadow-md flex items-center justify-center gap-2">
+              <i class="fa-solid fa-check"></i> Selesai / Simpan
+            </button>
+            <button type="button" id="cancelEditBtn" onclick="resetForm()" class="hidden px-4 py-3 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl font-medium text-sm transition">
+              Batal
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Quick Summary Stats -->
+      <div class="grid grid-cols-2 gap-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3">
+          <div class="p-3 bg-blue-50 text-blue-600 rounded-lg">
+            <i class="fa-solid fa-boxes-packing text-xl"></i>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500 font-medium">Total Jenis Item</p>
+            <h3 id="statTotalItems" class="text-xl font-bold text-slate-800">0</h3>
+          </div>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3">
+          <div class="p-3 bg-emerald-50 text-emerald-600 rounded-lg">
+            <i class="fa-solid fa-layer-group text-xl"></i>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500 font-medium">Total Stok Unit</p>
+            <h3 id="statTotalQty" class="text-xl font-bold text-slate-800">0</h3>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Printable Inventory Table -->
+    <section class="lg:col-span-7">
+      <div id="exportableArea" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        
+        <!-- Printable Header (Hanya tampil saat print/PDF) -->
+        <div class="hidden print-only mb-6 border-b border-slate-300 pb-4">
+          <h1 class="text-2xl font-bold text-slate-900">Laporan Stok Barang</h1>
+          <p class="text-sm text-slate-600">Tanggal Dicetak: <span id="printDate"></span></p>
+        </div>
+
+        <!-- Table Header Control (Search & Clear) -->
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 no-print">
+          <h2 class="text-lg font-semibold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-list-check text-indigo-600"></i> Daftar Stok Barang
+          </h2>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <input type="text" id="searchInput" oninput="renderTable()" placeholder="Cari nama / barcode..." 
+              class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <button onclick="clearAllData()" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg text-xs font-semibold transition whitespace-nowrap">
+              <i class="fa-solid fa-trash-can"></i> Hapus Semua
+            </button>
+          </div>
+        </div>
+
+        <!-- Table Container -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100/70 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                <th class="py-3 px-3">No</th>
+                <th class="py-3 px-3">Visual Barcode</th>
+                <th class="py-3 px-3">Detail Barang</th>
+                <th class="py-3 px-3 text-center">Stok</th>
+                <th class="py-3 px-3 text-right no-print">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="stockTableBody" class="divide-y divide-slate-200 text-sm">
+              <!-- Baris data akan di-generate via JavaScript -->
+            </tbody>
+          </table>
+          
+          <!-- Empty State -->
+          <div id="emptyState" class="py-12 text-center text-slate-400">
+            <i class="fa-solid fa-box-open text-4xl mb-2"></i>
+            <p class="text-sm">Belum ada barang di dalam stok.</p>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification Modal -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-800 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-sm">
+      <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+      <span id="toastMessage">Pesan notifikasi</span>
+    </div>
+  </div>
+
+  <script>
+    // State Data Stok Barang
+    let stockList = JSON.parse(localStorage.getItem('stockData')) || [];
+    let html5QrcodeScanner = null;
+
+    // Inisialisasi saat window dimuat
+    window.onload = function() {
+      renderTable();
+      updateStats();
+      document.getElementById('printDate').innerText = new Date().toLocaleDateString('id-ID', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      });
+    };
+
+    // Render Visual Barcode pada input form secara otomatis
+    function previewBarcode() {
+      const code = document.getElementById('barcodeInput').value.trim();
+      const svg = document.getElementById('barcodePreview');
+      const placeholder = document.getElementById('barcodePlaceholder');
+
+      if (code) {
+        try {
+          JsBarcode("#barcodePreview", code, {
+            format: "CODE128",
+            lineColor: "#0f172a",
+            width: 1.5,
+            height: 45,
+            displayValue: true,
+            fontSize: 12,
+            margin: 5
+          });
+          svg.classList.remove('hidden');
+          placeholder.classList.add('hidden');
+        } catch (e) {
+          svg.classList.add('hidden');
+          placeholder.classList.remove('hidden');
+        }
+      } else {
+        svg.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+      }
+    }
+
+    // Fitur Scanner Kamera Barcode (html5-qrcode)
+    function startScanner() {
+      const container = document.getElementById('scanner-container');
+      container.classList.remove('hidden');
+
+      if (!html5QrcodeScanner) {
+        html5QrcodeScanner = new Html5Qrcode("reader");
+      }
+
+      const config = { fps: 10, qrbox: { width: 250, height: 150 } };
+
+      html5QrcodeScanner.start(
+        { facingMode: "environment" }, 
+        config, 
+        (decodedText) => {
+          // Scanner Success Callback
+          document.getElementById('barcodeInput').value = decodedText;
+          previewBarcode();
+          showToast("Barcode berhasil di-scan!", "success");
+          stopScanner();
+        },
+        (errorMessage) => {
+          // Ignore scanning frame errors
+        }
+      ).catch(err => {
+        showToast("Gagal mengakses kamera: " + err, "error");
+        stopScanner();
+      });
+    }
+
+    function stopScanner() {
+      if (html5QrcodeScanner) {
+        html5QrcodeScanner.stop().then(() => {
+          document.getElementById('scanner-container').classList.add('hidden');
+        }).catch(() => {
+          document.getElementById('scanner-container').classList.add('hidden');
+        });
+      } else {
+        document.getElementById('scanner-container').classList.add('hidden');
+      }
+    }
+
+    // Simpan Data Barang (Tambah / Edit)
+    function handleFormSubmit(e) {
+      e.preventDefault();
+
+      const editIndex = parseInt(document.getElementById('editIndex').value);
+      const barcode = document.getElementById('barcodeInput').value.trim();
+      const name = document.getElementById('nameInput').value.trim();
+      const qty = parseInt(document.getElementById('qtyInput').value);
+      const timestamp = new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' });
+
+      if (editIndex === -1) {
+        // Cek apakah barcode sudah ada untuk digabungkan atau ditambahkan baru
+        const existingIndex = stockList.findIndex(item => item.barcode === barcode);
+        if (existingIndex !== -1) {
+          stockList[existingIndex].qty += qty;
+          stockList[existingIndex].timestamp = timestamp;
+          showToast("Stok barang yang ada berhasil ditambahkan!", "success");
+        } else {
+          stockList.push({ barcode, name, qty, timestamp });
+          showToast("Barang baru berhasil ditambahkan!", "success");
+        }
+      } else {
+        // Mode Update Edit Data
+        stockList[editIndex] = { barcode, name, qty, timestamp };
+        showToast("Data barang berhasil diperbarui!", "success");
+      }
+
+      saveAndRefresh();
+      resetForm();
+    }
+
+    // Reset Form Input
+    function resetForm() {
+      document.getElementById('stockForm').reset();
+      document.getElementById('editIndex').value = "-1";
+      document.getElementById('submitBtn').innerHTML = '<i class="fa-solid fa-check"></i> Selesai / Simpan';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+      previewBarcode();
+    }
+
+    // Save LocalStorage & Update UI
+    function saveAndRefresh() {
+      localStorage.setItem('stockData', JSON.stringify(stockList));
+      renderTable();
+      updateStats();
+    }
+
+    // Render Tabel Stok & Visualisasi Barcode List
+    function renderTable() {
+      const tbody = document.getElementById('stockTableBody');
+      const emptyState = document.getElementById('emptyState');
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      
+      tbody.innerHTML = '';
+
+      const filtered = stockList.filter(item => 
+        item.name.toLowerCase().includes(search) || item.barcode.toLowerCase().includes(search)
+      );
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+      }
+
+      filtered.forEach((item, index) => {
+        const actualIndex = stockList.indexOf(item);
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-50/80 transition";
+        
+        tr.innerHTML = `
+          <td class="py-3 px-3 text-xs font-semibold text-slate-500">${index + 1}</td>
+          <td class="py-3 px-3">
+            <svg id="barcode-img-${actualIndex}" class="max-w-[140px] h-auto"></svg>
+          </td>
+          <td class="py-3 px-3">
+            <div class="font-semibold text-slate-800">${escapeHtml(item.name)}</div>
+            <div class="text-xs text-slate-400 font-mono">ID: ${escapeHtml(item.barcode)}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5"><i class="fa-regular fa-clock"></i> ${item.timestamp}</div>
+          </td>
+          <td class="py-3 px-3 text-center">
+            <span class="inline-block px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-full font-bold text-xs border border-indigo-100">
+              ${item.qty}
+            </span>
+          </td>
+          <td class="py-3 px-3 text-right no-print">
+            <div class="flex items-center justify-end gap-1">
+              <button onclick="editItem(${actualIndex})" class="p-2 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 rounded-lg transition" title="Edit">
+                <i class="fa-solid fa-pen-to-square"></i>
+              </button>
+              <button onclick="deleteItem(${actualIndex})" class="p-2 text-slate-500 hover:text-rose-600 hover:bg-slate-100 rounded-lg transition" title="Hapus">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+
+        // Generate barcode untuk setiap baris tabel
+        try {
+          JsBarcode(`#barcode-img-${actualIndex}`, item.barcode, {
+            format: "CODE128",
+            lineColor: "#1e293b",
+            width: 1.2,
+            height: 35,
+            displayValue: true,
+            fontSize: 10,
+            margin: 2
+          });
+        } catch (e) {
+          console.error("Gagal render barcode tabel: ", e);
+        }
+      });
+    }
+
+    // Edit Item
+    function editItem(index) {
+      const item = stockList[index];
+      document.getElementById('editIndex').value = index;
+      document.getElementById('barcodeInput').value = item.barcode;
+      document.getElementById('nameInput').value = item.name;
+      document.getElementById('qtyInput').value = item.qty;
+      
+      document.getElementById('submitBtn').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Update Data';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      
+      previewBarcode();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Delete Item
+    function deleteItem(index) {
+      if (confirm("Apakah Anda yakin ingin menghapus barang ini dari stok?")) {
+        stockList.splice(index, 1);
+        saveAndRefresh();
+        showToast("Barang berhasil dihapus!", "success");
+      }
+    }
+
+    // Clear All
+    function clearAllData() {
+      if (stockList.length === 0) return;
+      if (confirm("Apakah Anda yakin ingin menghapus SELURUH data stok?")) {
+        stockList = [];
+        saveAndRefresh();
+        showToast("Semua data stok berhasil dibersihkan!", "success");
+      }
+    }
+
+    // Update Quick Stats
+    function updateStats() {
+      const totalItems = stockList.length;
+      const totalQty = stockList.reduce((acc, item) => acc + Number(item.qty), 0);
+
+      document.getElementById('statTotalItems').innerText = totalItems;
+      document.getElementById('statTotalQty').innerText = totalQty;
+    }
+
+    // Toast Notification helper
+    function showToast(message, type = "success") {
+      const toast = document.getElementById('toast');
+      const msgElem = document.getElementById('toastMessage');
+      const iconElem = document.getElementById('toastIcon');
+
+      msgElem.innerText = message;
+      if (type === "success") {
+        iconElem.className = "fa-solid fa-circle-check text-emerald-400 text-lg";
+      } else {
+        iconElem.className = "fa-solid fa-circle-exclamation text-rose-400 text-lg";
+      }
+
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 3000);
+    }
+
+    // Utility escape HTML
+    function escapeHtml(text) {
+      return text.replace(/[&<"']/g, function(m) {
+        return { '&': '&amp;', '<': '&lt;', '"': '&quot;', "'": '&#039;' }[m];
+      });
+    }
+
+    // EKSPOR KE PDF (Menggunakan html2pdf.js)
+    function exportToPDF() {
+      if (stockList.length === 0) {
+        showToast("Tidak ada data untuk diekspor!", "error");
+        return;
+      }
+
+      const element = document.getElementById('exportableArea');
+      const opt = {
+        margin:       [10, 10, 10, 10],
+        filename:     `Laporan-Stok-Barang-${new Date().toISOString().slice(0,10)}.pdf`,
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true },
+        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+
+      showToast("Menyiapkan PDF...", "success");
+      html2pdf().set(opt).from(element).save().then(() => {
+        showToast("PDF Berhasil diunduh!", "success");
+      });
+    }
+
+    // EKSPOR KE FILE HTML MENTAH MANDIRI
+    function exportToRawHTML() {
+      // Ambil seluruh isi dokumen HTML saat ini
+      const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+
+      // Buat Blob dan link download
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Stok-Barang-Backup-${new Date().toISOString().slice(0,10)}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast("File HTML mentah berhasil diekspor!", "success");
+    }
+  </script>
+</body>
+</html>
