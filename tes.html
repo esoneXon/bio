@@ -206,7 +206,7 @@
           </div>
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Jumlah Stok</label>
-            <input type="number" id="manualQty" required min="1" placeholder="Jumlah stok..." class="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="text" inputmode="numeric" pattern="[0-9]*" oninput="this.value=this.value.replace(/\D/g,'')" id="manualQty" required placeholder="Jumlah stok..." class="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
           </div>
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Catatan (Opsional)</label>
@@ -261,9 +261,11 @@
             <p class="text-xs text-slate-400">Klik barcode untuk menampilkan visual jelas (Hanya 1 barcode yang unblur).</p>
           </div>
           
-          <div class="flex items-center gap-2 w-full sm:w-auto">
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <input type="text" id="searchInput" oninput="renderTable()" placeholder="Cari nama / barcode..." 
               class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <button onclick="exportAllJPG()" id="exportAllJpgBtn" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-semibold transition whitespace-nowrap"><i class="fa-solid fa-images"></i> Ekspor Semua JPG</button>
+            <button onclick="shareAllJPG()" id="shareAllJpgBtn" class="hidden px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold transition whitespace-nowrap"><i class="fa-solid fa-share-nodes"></i> Bagikan JPG</button>
             <button onclick="clearAllData()" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg text-xs font-semibold transition whitespace-nowrap">
               <i class="fa-solid fa-trash-can"></i> Hapus Semua
             </button>
@@ -315,6 +317,7 @@
           <i class="fa-solid fa-microphone text-rose-500"></i> Mendengarkan...
         </div>
       </div>
+      <img id="modalScanImg" alt="Gambar scan" class="hidden w-full max-h-40 object-cover rounded-xl border border-slate-200 mb-4">
       <form onsubmit="handleStep1Submit(event)">
         <div class="mb-4">
           <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">Masukkan Nama Barang *</label>
@@ -349,7 +352,7 @@
       <form onsubmit="handleStep2Submit(event)">
         <div class="mb-4">
           <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">Masukkan Jumlah Stok *</label>
-          <input type="number" id="modalQtyInput" required min="1" value="1" placeholder="Jumlah stok..." 
+          <input type="text" inputmode="numeric" pattern="[0-9]*" oninput="this.value=this.value.replace(/\D/g,'')" id="modalQtyInput" required value="1" placeholder="Jumlah stok..." 
             class="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
         </div>
         <div class="flex justify-end gap-2">
@@ -408,7 +411,7 @@
     let activeUnblurredBarcode = null;
     let html5QrcodeScanner = null, isScannerRunning = false, isScannerStarting = false, selectedDeviceId = "";
     let isVoiceModeActive = false, recognition = null, currentVoiceStep = 0, voiceHandled = false, voiceTimer = null;
-    let currentScannedBarcode = "", currentScannedName = "", currentScannedQty = 1, isScanBusy = false, toastTimer = null;
+    let currentScannedImage = "", currentScannedBarcode = "", currentScannedName = "", currentScannedQty = 1, isScanBusy = false, toastTimer = null;
     const CONFIRM_KEYWORDS = /\b(ok|okay|oke|okee|lanjut|next)$/i;
     const SKIP_KEYWORDS = /\b(skip)$/i;
 
@@ -423,7 +426,7 @@
       } catch (e) { console.warn('Data tersimpan rusak, diabaikan:', e); }
       return (raw || []).filter(i => i && i.barcode !== undefined && i.barcode !== null).map(i => ({
         barcode: String(i.barcode), name: String(i.name || ''), qty: Number(i.qty) || 0,
-        note: i.note || '-', timestamp: i.timestamp || ''
+        note: i.note || '-', timestamp: i.timestamp || '', image: typeof i.image === 'string' ? i.image : ''
       }));
     }
 
@@ -460,10 +463,13 @@
     function onScanSuccess(decodedText) {
       if (!isScannerRunning || isScanBusy) return;
       isScanBusy = true;
+      currentScannedImage = captureScanFrame();
       pauseScanner();
       currentScannedBarcode = decodedText;
       const existing = stockList.find(i => i.barcode === decodedText);
       document.getElementById('modalBarcodeDisplay').innerText = decodedText;
+      const pv = document.getElementById('modalScanImg');
+      pv.src = currentScannedImage; pv.classList.toggle('hidden', !currentScannedImage);
       document.getElementById('modalNameInput').value = existing ? existing.name : '';
       document.getElementById('modalStep1').classList.remove('hidden');
       setTimeout(() => { const n = document.getElementById('modalNameInput'); n.focus(); n.select(); }, 100);
@@ -611,20 +617,8 @@
     }
 
     function parseSpokenNumber(str) {
-      const d = str.match(/\d+/);
-      if (d) return parseInt(d[0], 10);
-      const U = { nol: 0, kosong: 0, satu: 1, dua: 2, tiga: 3, empat: 4, lima: 5, enam: 6, tujuh: 7, delapan: 8, sembilan: 9, sepuluh: 10, sebelas: 11 };
-      let total = 0, cur = 0, found = false;
-      for (const t of str.toLowerCase().split(/\s+/)) {
-        if (t in U) { cur += U[t]; found = true; }
-        else if (t === 'belas') { cur += 10; found = true; }
-        else if (t === 'puluh') { cur = (cur || 1) * 10; found = true; }
-        else if (t === 'seratus') { total += 100; found = true; }
-        else if (t === 'ratus') { total += (cur || 1) * 100; cur = 0; found = true; }
-        else if (t === 'seribu') { total = ((total + cur) || 1) * 1000; cur = 0; found = true; }
-        else if (t === 'ribu') { total = ((total + cur) || 1) * 1000; cur = 0; found = true; }
-      }
-      return found ? total + cur : NaN;
+      const d = str.replace(/\s+/g, '').match(/\d+/);
+      return d ? parseInt(d[0], 10) : NaN;
     }
 
     function handleVoiceResult(event) {
@@ -684,21 +678,22 @@
     }
     function handleStep3Skip() { saveScannedData(""); }
 
-    function upsertItem(barcode, name, qty, note) {
+    function upsertItem(barcode, name, qty, note, image) {
       const timestamp = new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' });
       const i = stockList.findIndex(it => it.barcode === barcode);
       if (i !== -1) {
         stockList[i].qty += qty; stockList[i].name = name; stockList[i].timestamp = timestamp;
         if (note && note !== "-") stockList[i].note = note;
+        if (image) stockList[i].image = image;
         return false;
       }
-      stockList.push({ barcode, name, qty, note: note || "-", timestamp });
+      stockList.push({ barcode, name, qty, note: note || "-", timestamp, image: image || "" });
       return true;
     }
 
     function saveScannedData(note) {
       stopVoiceListening();
-      const isNew = upsertItem(currentScannedBarcode, currentScannedName, currentScannedQty, note);
+      const isNew = upsertItem(currentScannedBarcode, currentScannedName, currentScannedQty, note, currentScannedImage);
       showToast(isNew ? "Barang baru berhasil ditambahkan!" : "Stok barang berhasil diperbarui!", "success");
       saveAndRefresh();
       document.getElementById('modalStep3').classList.add('hidden');
@@ -751,6 +746,7 @@
             </div>
           </td>
           <td class="py-3 px-3">
+            ${item.image ? `<img src="${item.image}" alt="" class="w-16 h-12 object-cover rounded-lg border border-slate-200 mb-1">` : ''}
             <div class="font-semibold text-slate-800">${escapeHtml(item.name)}</div>
             <div class="text-xs text-slate-400 font-mono">ID: ${escapeHtml(item.barcode)}</div>
             <div class="text-[10px] text-slate-400 mt-0.5"><i class="fa-regular fa-clock"></i> ${escapeHtml(item.timestamp)}</div>
@@ -760,6 +756,7 @@
             <span class="inline-block px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-full font-bold text-xs border border-indigo-100">${item.qty}</span>
           </td>
           <td class="py-3 px-3 text-right no-print">
+            <button onclick="exportItemJPG(${actualIndex})" class="p-2 text-slate-400 hover:text-indigo-600 hover:bg-slate-100 rounded-lg transition" title="Unduh JPG"><i class="fa-solid fa-file-image"></i></button>
             <button onclick="deleteItem(${actualIndex})" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-slate-100 rounded-lg transition" title="Hapus">
               <i class="fa-solid fa-trash"></i>
             </button>
@@ -834,6 +831,136 @@
       return raw.startsWith('rak_') ? raw : 'rak_' + raw;
     }
 
+    // ===== Gambar scan & ekspor JPG per barcode =====
+    function captureScanFrame() {
+      try {
+        const v = document.querySelector('#reader video');
+        if (!v || !v.videoWidth) return '';
+        const sc = Math.min(1, 640 / v.videoWidth), c = document.createElement('canvas');
+        c.width = Math.round(v.videoWidth * sc); c.height = Math.round(v.videoHeight * sc);
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', 0.7);
+      } catch (e) { console.warn("Gagal mengambil gambar:", e); return ''; }
+    }
+
+    function roundRectPath(ctx, x, y, w, h, r) {
+      ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    }
+
+    function wrapLines(ctx, text, maxW) {
+      const lines = []; let line = '';
+      for (const w of String(text).split(/\s+/)) {
+        const t = line ? line + ' ' + w : w;
+        if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
+      }
+      if (line) lines.push(line);
+      return lines;
+    }
+
+    function renderItemJPG(it) {
+      return new Promise(resolve => {
+      const W = 800, P = 40, imgH = 540, stockH = 120, font = 'Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+      const c = document.createElement('canvas'), ctx = c.getContext('2d');
+      ctx.font = '700 44px ' + font;
+      const lines = wrapLines(ctx, it.name, W - 2 * P).slice(0, 3);
+      const nameH = lines.length * 56, iy = P + nameH + 24, sy = iy + imgH + 24;
+      c.width = W; c.height = sy + stockH + P;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#0f172a'; ctx.font = '700 44px ' + font;
+      lines.forEach((l, i) => ctx.fillText(l, W / 2, P + i * 56));
+
+      const finish = img => {
+        ctx.save(); roundRectPath(ctx, P, iy, W - 2 * P, imgH, 24); ctx.clip();
+        if (img) {
+          const bw = W - 2 * P, r = Math.max(bw / img.width, imgH / img.height), dw = img.width * r, dh = img.height * r;
+          ctx.drawImage(img, P + (bw - dw) / 2, iy + (imgH - dh) / 2, dw, dh);
+        } else {
+          ctx.fillStyle = '#f1f5f9'; ctx.fillRect(P, iy, W - 2 * P, imgH);
+          ctx.fillStyle = '#94a3b8'; ctx.font = '500 32px ' + font; ctx.textBaseline = 'middle';
+          ctx.fillText('Tidak ada gambar', W / 2, iy + imgH / 2);
+        }
+        ctx.restore();
+        ctx.fillStyle = '#eef2ff'; roundRectPath(ctx, P, sy, W - 2 * P, stockH, 24); ctx.fill();
+        ctx.fillStyle = '#4338ca'; ctx.font = '700 56px ' + font; ctx.textBaseline = 'middle';
+        ctx.fillText('Stok: ' + it.qty, W / 2, sy + stockH / 2);
+        c.toBlob(resolve, 'image/jpeg', 0.92);
+      };
+      if (it.image) {
+        const img = new Image();
+        img.onload = () => finish(img); img.onerror = () => finish(null); img.src = it.image;
+      } else finish(null);
+      });
+    }
+
+    function downloadBlob(blob, name) {
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function jpgName(it, n) {
+      const safe = it.name.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40) || it.barcode.replace(/[^a-zA-Z0-9_-]/g, '_');
+      return `${getCustomFileName()}_${n ? String(n).padStart(2, '0') + '_' : ''}${safe}.jpg`;
+    }
+
+    async function exportItemJPG(index) {
+      const it = stockList[index];
+      if (!it) return;
+      const blob = await renderItemJPG(it);
+      if (!blob) { showToast("Gagal membuat JPG!", "error"); return; }
+      downloadBlob(blob, jpgName(it));
+      showToast("JPG berhasil diunduh!", "success");
+    }
+
+    // Satu tombol: setiap barang menjadi 1 file JPG (15 barang = 15 JPG)
+    let isBatchBusy = false;
+    async function exportAllJPG() {
+      if (stockList.length === 0) { showToast("Tidak ada data untuk diekspor!", "error"); return; }
+      if (isBatchBusy) return;
+      isBatchBusy = true;
+      const list = [...stockList], total = list.length;
+      try {
+        for (let i = 0; i < total; i++) {
+          showToast(`Membuat JPG ${i + 1}/${total}...`, "success");
+          const blob = await renderItemJPG(list[i]);
+          if (blob) downloadBlob(blob, jpgName(list[i], i + 1));
+          await new Promise(r => setTimeout(r, 600)); // jeda agar browser tidak memblokir unduhan beruntun
+        }
+        showToast(`${total} file JPG selesai diunduh!`, "success");
+      } catch (e) { console.error(e); showToast("Gagal mengekspor JPG!", "error"); }
+      finally { isBatchBusy = false; }
+    }
+
+    // Bagikan semua JPG sekaligus lewat menu share HP (WhatsApp dll)
+    async function shareAllJPG() {
+      if (stockList.length === 0) { showToast("Tidak ada data untuk dibagikan!", "error"); return; }
+      if (isBatchBusy) return;
+      isBatchBusy = true;
+      try {
+        showToast("Menyiapkan JPG...", "success");
+        const files = [];
+        for (let i = 0; i < stockList.length; i++) {
+          const blob = await renderItemJPG(stockList[i]);
+          if (blob) files.push(new File([blob], jpgName(stockList[i], i + 1), { type: 'image/jpeg' }));
+        }
+        if (navigator.canShare && navigator.canShare({ files })) await navigator.share({ files, title: 'Stok Barang' });
+        else showToast("Perangkat ini tidak bisa membagikan banyak file. Pakai Ekspor Semua JPG.", "error");
+      } catch (e) {
+        if (e.name !== 'AbortError') { console.error(e); showToast("Gagal membagikan. Coba Ekspor Semua JPG.", "error"); }
+      } finally { isBatchBusy = false; }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] }))
+          document.getElementById('shareAllJpgBtn').classList.remove('hidden');
+      } catch (e) {}
+    });
+
+
+
     // ===== Ekspor =====
     async function exportToPDF() {
       if (stockList.length === 0) { showToast("Tidak ada data untuk diekspor!", "error"); return; }
@@ -861,35 +988,56 @@
     }
 
     function exportToRawHTML() {
+      if (stockList.length === 0) { showToast("Tidak ada data untuk diekspor!", "error"); return; }
       const fileName = `${getCustomFileName()}.html`;
-      const clone = document.documentElement.cloneNode(true);
-      // Bersihkan state dinamis agar file hasil ekspor bersih
-      [...clone.querySelectorAll('head style')].slice(1).forEach(s => s.remove()); // style bawaan Tailwind CDN
-      clone.querySelector('#stockTableBody').innerHTML = '';
-      clone.querySelector('#reader').innerHTML = '';
-      clone.querySelector('#emptyState').classList.remove('hidden');
-      clone.querySelector('#scannerOverlay').classList.remove('hidden');
-      clone.querySelector('#stopScanBtn').classList.add('hidden');
-      clone.querySelector('#cameraDiagnosticBox').classList.add('hidden');
-      clone.querySelector('#cameraSelect').innerHTML = '<option value="">-- Deteksi Otomatis --</option>';
-      clone.querySelectorAll('[id^=modalStep]').forEach(m => m.classList.add('hidden'));
-      const badge = clone.querySelector('#scanStatusBadge');
-      badge.innerText = "Kamera Nonaktif";
-      badge.className = "text-[10px] px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-700";
-      // Sisipkan data terkini agar file benar-benar mandiri
-      const old = clone.querySelector('#embeddedData'); if (old) old.remove();
-      const data = document.createElement('script');
-      data.id = 'embeddedData'; data.type = 'application/json';
-      data.textContent = JSON.stringify({ exportedAt: Date.now(), items: stockList }).replace(/</g, '\\u003c');
-      clone.querySelector('head').appendChild(data);
-
-      const blob = new Blob(["<!DOCTYPE html>\n" + clone.outerHTML], { type: 'text/html;charset=utf-8;' });
+      const rows = stockList.map((it, i) => {
+        let bc;
+        try {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          JsBarcode(svg, it.barcode, { format: "CODE128", lineColor: "#0f172a", width: 1.4, height: 40, displayValue: true, fontSize: 10, margin: 4 });
+          svg.setAttribute('class', 'bc');
+          bc = svg.outerHTML;
+        } catch (e) { bc = '<span class="err">Barcode tidak didukung</span>'; }
+        return `<tr><td class="no">${i + 1}</td>
+          <td><div class="bcbox" onclick="t(this)" title="Klik untuk unblur/blur">${bc}</div></td>
+          <td><div class="nm">${escapeHtml(it.name)}</div><div class="id">ID: ${escapeHtml(it.barcode)}</div><div class="ts">${escapeHtml(it.timestamp)}</div></td>
+          <td class="note">${escapeHtml(it.note || '-')}</td>
+          <td class="qty"><span>${it.qty}</span></td></tr>`;
+      }).join('');
+      const tanggal = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+      const html = `<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daftar Stok Barang - ${escapeHtml(fileName)}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:16px;background:#f8fafc;color:#1e293b;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.card{max-width:960px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+h1{font-size:18px;margin:0 0 2px;color:#0f172a}.sub{font-size:12px;color:#94a3b8;margin:0 0 12px}
+#q{width:100%;max-width:320px;padding:8px 12px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;font-size:13px;margin-bottom:14px}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left}
+th{background:#f1f5f9;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#475569;padding:10px 12px;border-bottom:1px solid #e2e8f0}
+td{padding:10px 12px;border-bottom:1px solid #e2e8f0;font-size:14px;vertical-align:middle}
+.no{font-size:12px;font-weight:600;color:#64748b}.nm{font-weight:600}.id{font:12px monospace;color:#94a3b8;word-break:break-all}.ts{font-size:10px;color:#94a3b8;margin-top:2px}
+.note{font-size:12px;color:#475569}.qty{text-align:center}.qty span{display:inline-block;padding:4px 10px;background:#eef2ff;color:#4338ca;border:1px solid #e0e7ff;border-radius:999px;font-weight:700;font-size:12px}
+.bcbox{display:inline-block;cursor:pointer;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:6px}
+.bc{max-width:150px;height:auto;filter:blur(6px);opacity:.35;transition:filter .3s,opacity .3s;user-select:none}.bc.clear{filter:none;opacity:1}
+.err{font-size:12px;color:#e11d48}#none{display:none;text-align:center;color:#94a3b8;padding:24px;font-size:14px}
+@media print{body{background:#fff;padding:0}.card{border:0;box-shadow:0}#q,.sub{display:none}.bc{filter:none;opacity:1}}
+</style></head><body><div class="card">
+<h1>Laporan Stok Barang</h1><p class="sub">Diekspor: ${escapeHtml(tanggal)} &middot; ${stockList.length} jenis item &middot; klik barcode untuk menampilkan visual jelas (hanya 1 yang unblur)</p>
+<input id="q" type="text" placeholder="Cari nama / barcode...">
+<div class="wrap"><table><thead><tr><th>No</th><th>Visual Barcode</th><th>Detail Barang</th><th>Catatan</th><th style="text-align:center">Stok</th></tr></thead><tbody>${rows}</tbody></table></div>
+<div id="none">Tidak ada barang yang cocok dengan pencarian.</div></div>
+<script>
+function t(el){var s=el.querySelector('svg');if(!s)return;var was=s.classList.contains('clear');document.querySelectorAll('svg.bc').forEach(function(x){x.classList.remove('clear')});if(!was)s.classList.add('clear');}
+document.getElementById('q').addEventListener('input',function(){var v=this.value.toLowerCase(),n=0;document.querySelectorAll('tbody tr').forEach(function(r){var ok=r.textContent.toLowerCase().indexOf(v)>-1;r.style.display=ok?'':'none';if(ok)n++;});document.getElementById('none').style.display=n?'none':'block';});
+<\/script></body></html>`;
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = fileName;
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast(`File mandiri .html (${fileName}) berhasil diekspor!`, "success");
+      showToast(`File .html (${fileName}) berhasil diekspor!`, "success");
     }
   </script>
 </body>
