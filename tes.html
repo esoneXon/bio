@@ -75,6 +75,24 @@
     <!-- Left Column: Form Input & Scanner -->
     <section class="lg:col-span-5 flex flex-col gap-6 no-print">
       
+      <!-- Card Input Nama File Ekspor Custom -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <h2 class="text-lg font-semibold text-slate-800 mb-2 flex items-center gap-2">
+          <i class="fa-solid fa-file-export text-indigo-600"></i> Pengaturan Nama File Ekspor
+        </h2>
+        <p class="text-xs text-slate-500 mb-3">Tentukan nama file sebelum mengekspor ke PDF atau HTML Mentah.</p>
+        
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Nama File Custom</label>
+          <div class="relative">
+            <span class="absolute left-3 top-2.5 text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">rak_</span>
+            <input type="text" id="customFileNameInput" value="stok_barang" placeholder="contoh: gudang_utama" 
+              class="w-full pl-16 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Awalan <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-600">rak_</code> akan ditambahkan secara otomatis pada file ekspor.</p>
+        </div>
+      </div>
+
       <!-- Card Input Barang -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
         <h2 class="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
@@ -499,6 +517,26 @@
       });
     }
 
+    // Helper untuk mengambil nama file custom dengan prefix "rak_"
+    function getCustomFileName() {
+      let rawName = document.getElementById('customFileNameInput').value.trim();
+      
+      // Jika kosong, gunakan default
+      if (!rawName) {
+        rawName = "stok_barang";
+      }
+
+      // Hilangkan spasi atau karakter ilegal untuk file
+      rawName = rawName.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+      // Pastikan berawalan rak_ tanpa menggandakan
+      if (rawName.startsWith('rak_')) {
+        return rawName;
+      } else {
+        return 'rak_' + rawName;
+      }
+    }
+
     // EKSPOR KE PDF (Menggunakan html2pdf.js)
     function exportToPDF() {
       if (stockList.length === 0) {
@@ -506,10 +544,11 @@
         return;
       }
 
+      const fileName = `${getCustomFileName()}.pdf`;
       const element = document.getElementById('exportableArea');
       const opt = {
         margin:       [10, 10, 10, 10],
-        filename:     `Laporan-Stok-Barang-${new Date().toISOString().slice(0,10)}.pdf`,
+        filename:     fileName,
         image:        { type: 'jpeg', quality: 0.98 },
         html2canvas:  { scale: 2, useCORS: true },
         jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
@@ -517,12 +556,14 @@
 
       showToast("Menyiapkan PDF...", "success");
       html2pdf().set(opt).from(element).save().then(() => {
-        showToast("PDF Berhasil diunduh!", "success");
+        showToast(`PDF (${fileName}) berhasil diunduh!`, "success");
       });
     }
 
     // EKSPOR KE FILE HTML MENTAH MANDIRI
     function exportToRawHTML() {
+      const fileName = `${getCustomFileName()}.html`;
+      
       // Ambil seluruh isi dokumen HTML saat ini
       const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
 
@@ -531,13 +572,13 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Stok-Barang-Backup-${new Date().toISOString().slice(0,10)}.html`;
+      a.download = fileName;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      showToast("File HTML mentah berhasil diekspor!", "success");
+      showToast(`File HTML mentah (${fileName}) berhasil diekspor!`, "success");
     }
   </script>
 </body>
