@@ -133,17 +133,33 @@
           </span>
         </div>
 
+        <!-- Camera Device Selector Dropdown -->
+        <div class="mb-3">
+          <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Pilih Perangkat Kamera</label>
+          <select id="cameraSelect" onchange="switchCamera(this.value)" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">-- Deteksi Otomatis --</option>
+          </select>
+        </div>
+
         <!-- Box Frame Reader Kamera -->
-        <div class="bg-slate-900 rounded-xl overflow-hidden relative min-h-[160px] flex items-center justify-center">
-          <div id="reader" class="w-full"></div>
+        <div class="bg-slate-900 rounded-xl overflow-hidden relative min-h-[200px] flex items-center justify-center border border-slate-800">
+          <div id="reader" class="w-full min-h-[200px]"></div>
           
-          <div id="scannerOverlay" class="absolute inset-0 bg-slate-900/90 flex flex-col items-center justify-center p-4 text-center">
+          <div id="scannerOverlay" class="absolute inset-0 bg-slate-900/90 flex flex-col items-center justify-center p-4 text-center z-10">
             <i class="fa-solid fa-qrcode text-3xl text-indigo-400 mb-2"></i>
-            <p class="text-xs text-slate-300 mb-3">Aktifkan kamera untuk mulai pemindaian otomatis beruntun</p>
-            <button onclick="startScanner()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition shadow">
-              <i class="fa-solid fa-power-off mr-1"></i> Buka Kamera Scanner
+            <p class="text-xs text-slate-300 mb-3">Klik tombol untuk mengaktifkan kamera scanner</p>
+            <button onclick="startScanner()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition shadow flex items-center gap-2">
+              <i class="fa-solid fa-power-off"></i> Buka Kamera Scanner
             </button>
           </div>
+        </div>
+
+        <!-- Diagnostic Error Box -->
+        <div id="cameraDiagnosticBox" class="hidden mt-3 p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700">
+          <div class="font-bold mb-1 flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-exclamation text-rose-600"></i> Gagal Membuka Kamera
+          </div>
+          <p id="cameraDiagnosticMessage" class="text-[11px] leading-relaxed">Pesan error...</p>
         </div>
 
         <div class="mt-3 flex items-center justify-between text-xs">
@@ -386,6 +402,7 @@
     let activeUnblurredIndex = null;
     let html5QrcodeScanner = null;
     let isScannerRunning = false;
+    let selectedDeviceId = "";
 
     // Voice Recognition State
     let isVoiceModeActive = false;
@@ -408,122 +425,196 @@
       document.getElementById('printDate').innerText = new Date().toLocaleDateString('id-ID', {
         weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
       });
-      startScanner();
+      
+      // Load daftar kamera perangkat
+      getCamerasList();
     };
 
-    function initSpeechRecognition() {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) {
-        document.getElementById('voiceModeToggle').disabled = true;
-        return;
+    // FUNGSIONALITAS MULTI-TIER KAMERA & FALLBACK
+    async function getCamerasList() {
+      try {
+        const devices = await Html5Qrcode.getCameras();
+        const cameraSelect = document.getElementById('cameraSelect');
+        cameraSelect.innerHTML = '<option value="">-- Deteksi Otomatis --</option>';
+
+        if (devices && devices.length) {
+          devices.forEach(device => {
+            const option = document.createElement('option');
+            option.value = device.id;
+            option.text = device.label || `Kamera (${device.id.substring(0, 5)}...)`;
+            cameraSelect.appendChild(option);
+          });
+        }
+      } catch (err) {
+        console.warn("Tidak dapat mengambil daftar nama kamera secara langsung:", err);
+      }
+    }
+
+    function switchCamera(deviceId) {
+      selectedDeviceId = deviceId;
+      if (isScannerRunning) {
+        stopScanner().then(() => {
+          startScanner();
+        });
+      }
+    }
+
+    async function startScanner() {
+      hideDiagnostic();
+      const badge = document.getElementById('scanStatusBadge');
+      const overlay = document.getElementById('scannerOverlay');
+      const stopBtn = document.getElementById('stopScanBtn');
+
+      if (!html5QrcodeScanner) {
+        html5QrcodeScanner = new Html5Qrcode("reader");
       }
 
-      recognition = new SpeechRecognition();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = 'id-ID';
+      const qrCodeSuccessCallback = (decodedText, decodedResult) => {
+        if (!isScannerRunning) return;
+        
+        // Pause scanner & trigger modal flow
+        pauseScanner();
+        currentScannedBarcode = decodedText;
+        document.getElementById('modalBarcodeDisplay').innerText = decodedText;
+        document.getElementById('modalNameInput').value = '';
+        document.getElementById('modalStep1').classList.remove('hidden');
+        
+        setTimeout(() => {
+          document.getElementById('modalNameInput').focus();
+        }, 100);
 
-      recognition.onresult = function(event) {
-        if (!isVoiceModeActive || currentVoiceStep === 0) return;
+        startVoiceListening(1);
+      };
 
-        for (let i = event.resultIndex; i < event.results.length; ++i) {
-          let transcript = event.results[i][0].transcript.trim();
-          let lower = transcript.toLowerCase();
+      const config = { fps: 10, qrbox: { width: 200, height: 120 } };
 
-          // Cek keyword SKIP
-          if (SKIP_KEYWORDS.test(lower)) {
-            if (currentVoiceStep === 3) {
-              // Kolom opsional (Catatan)
-              document.getElementById('modalNoteInput').value = "";
-              stopVoiceListening();
-              handleStep3Submit(new Event('submit'));
-            } else {
-              // Kolom wajib (Nama & Stok)
-              showToast("Kolom ini WAJIB diisi! Tidak bisa di-skip.", "error");
-            }
-            return;
-          }
+      // Strategy Multi-Tier Fallback:
+      // Tier 1: Selected Device ID from Select
+      // Tier 2: Back Camera ({ facingMode: "environment" })
+      // Tier 3: Front Camera / Webcam ({ facingMode: "user" })
+      // Tier 4: General Constraint ({ video: true })
 
-          // Cek keyword CONFIRM (ok, oke, lanjut, next, dll.)
-          if (CONFIRM_KEYWORDS.test(lower)) {
-            let cleanText = transcript.replace(/\b(ok|okay|oke|okee|lanjut|next)$/gi, '').trim();
-
-            if (currentVoiceStep === 1) {
-              if (cleanText.length > 0) {
-                document.getElementById('modalNameInput').value = cleanText;
-                stopVoiceListening();
-                handleStep1Submit(new Event('submit'));
-              } else if (document.getElementById('modalNameInput').value.trim() !== '') {
-                stopVoiceListening();
-                handleStep1Submit(new Event('submit'));
-              }
-            } else if (currentVoiceStep === 2) {
-              let parsedQty = parseNumberFromSpeech(cleanText);
-              if (parsedQty > 0) {
-                document.getElementById('modalQtyInput').value = parsedQty;
-                stopVoiceListening();
-                handleStep2Submit(new Event('submit'));
-              }
-            } else if (currentVoiceStep === 3) {
-              document.getElementById('modalNoteInput').value = cleanText;
-              stopVoiceListening();
-              handleStep3Submit(new Event('submit'));
-            }
-          } else {
-            // Live Preview Input
-            if (currentVoiceStep === 1) {
-              document.getElementById('modalNameInput').value = transcript;
-            } else if (currentVoiceStep === 2) {
-              let liveNum = parseNumberFromSpeech(transcript);
-              if (liveNum > 0) document.getElementById('modalQtyInput').value = liveNum;
-            } else if (currentVoiceStep === 3) {
-              document.getElementById('modalNoteInput').value = transcript;
+      try {
+        if (selectedDeviceId) {
+          await html5QrcodeScanner.start(selectedDeviceId, config, qrCodeSuccessCallback);
+        } else {
+          try {
+            // Coba Kamera Belakang
+            await html5QrcodeScanner.start({ facingMode: "environment" }, config, qrCodeSuccessCallback);
+          } catch (envErr) {
+            console.warn("Kamera belakang gagal/tidak ada, coba kamera depan/webcam:", envErr);
+            try {
+              // Fallback Kamera Depan / Webcam
+              await html5QrcodeScanner.start({ facingMode: "user" }, config, qrCodeSuccessCallback);
+            } catch (userErr) {
+              console.warn("Kamera depan gagal, fallback ke constraint generic video:", userErr);
+              // Fallback Constraint Generic
+              await html5QrcodeScanner.start({ video: true }, config, qrCodeSuccessCallback);
             }
           }
         }
-      };
 
-      recognition.onerror = function(event) {
-        console.warn("Voice Recognition Error: ", event.error);
-      };
+        isScannerRunning = true;
+        badge.innerText = "Kamera Aktif";
+        badge.className = "text-[10px] px-2 py-0.5 rounded-full font-semibold bg-emerald-100 text-emerald-700";
+        overlay.classList.add('hidden');
+        stopBtn.classList.remove('hidden');
 
-      recognition.onend = function() {
-        if (isVoiceModeActive && currentVoiceStep > 0) {
-          try { recognition.start(); } catch(e) {}
-        }
-      };
+        // Refresh daftar kamera jika tadi belum terdeteksi
+        getCamerasList();
+
+      } catch (err) {
+        console.error("Gagal memulai scanner:", err);
+        isScannerRunning = false;
+        badge.innerText = "Kamera Error";
+        badge.className = "text-[10px] px-2 py-0.5 rounded-full font-semibold bg-rose-100 text-rose-700";
+        overlay.classList.remove('hidden');
+        stopBtn.classList.add('hidden');
+
+        showDiagnostic(err);
+      }
     }
 
-    function startVoiceListening(step) {
-      if (!isVoiceModeActive || !recognition) return;
-      currentVoiceStep = step;
+    function pauseScanner() {
+      if (html5QrcodeScanner && isScannerRunning) {
+        try {
+          html5QrcodeScanner.pause(true);
+        } catch(e) {
+          console.warn("Error pausing scanner:", e);
+        }
+      }
+    }
 
-      const badge1 = document.getElementById('voiceStatusStep1');
-      const badge2 = document.getElementById('voiceStatusStep2');
-      const badge3 = document.getElementById('voiceStatusStep3');
+    function resumeScanner() {
+      if (html5QrcodeScanner && isScannerRunning) {
+        try {
+          html5QrcodeScanner.resume();
+        } catch(e) {
+          console.warn("Error resuming scanner:", e);
+          startScanner();
+        }
+      } else {
+        startScanner();
+      }
+    }
 
-      badge1.classList.add('hidden');
-      badge2.classList.add('hidden');
-      badge3.classList.add('hidden');
+    async function stopScanner() {
+      const badge = document.getElementById('scanStatusBadge');
+      const overlay = document.getElementById('scannerOverlay');
+      const stopBtn = document.getElementById('stopScanBtn');
 
-      if (step === 1) {
-        badge1.classList.remove('hidden'); badge1.classList.add('flex');
-      } else if (step === 2) {
-        badge2.classList.remove('hidden'); badge2.classList.add('flex');
-      } else if (step === 3) {
-        badge3.classList.remove('hidden'); badge3.classList.add('flex');
+      if (html5QrcodeScanner && isScannerRunning) {
+        try {
+          await html5QrcodeScanner.stop();
+        } catch (e) {
+          console.warn("Error stopping scanner:", e);
+        }
       }
 
-      try { recognition.start(); } catch (e) {}
+      isScannerRunning = false;
+      badge.innerText = "Kamera Nonaktif";
+      badge.className = "text-[10px] px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-700";
+      overlay.classList.remove('hidden');
+      stopBtn.classList.add('hidden');
     }
 
-    function stopVoiceListening() {
-      currentVoiceStep = 0;
-      document.getElementById('voiceStatusStep1').classList.add('hidden');
-      document.getElementById('voiceStatusStep2').classList.add('hidden');
-      document.getElementById('voiceStatusStep3').classList.add('hidden');
-      if (recognition) {
-        try { recognition.stop(); } catch(e) {}
+    function showDiagnostic(err) {
+      const diagBox = document.getElementById('cameraDiagnosticBox');
+      const diagMsg = document.getElementById('cameraDiagnosticMessage');
+      diagBox.classList.remove('hidden');
+
+      let errText = String(err);
+      let solution = "";
+
+      if (window.location.protocol === 'file:') {
+        solution = "<br><b>Penyebab:</b> Membuka file langsung (file://). Browser memblokir kamera.<br><b>Solusi:</b> Jalankan via <b>Live Server / HTTPS / Localhost</b>.";
+      } else if (errText.includes("NotAllowedError") || errText.includes("Permission denied")) {
+        solution = "<br><b>Penyebab:</b> Izin kamera ditolak browser/perangkat.<br><b>Solusi:</b> Klik ikon gembok di sebelah URL browser -> Izinkan (Allow) Kamera -> Refresh halaman.";
+      } else if (errText.includes("NotReadableError") || errText.includes("Could not start video source")) {
+        solution = "<br><b>Penyebab:</b> Kamera sedang digunakan oleh aplikasi lain.<br><b>Solusi:</b> Tutup Zoom, WhatsApp, Meet, atau tab browser lain yang mengakses kamera.";
+      } else if (errText.includes("NotFoundError") || errText.includes("Requested device not found")) {
+        solution = "<br><b>Penyebab:</b> Tidak ada fisik kamera yang terdeteksi di perangkat ini.";
+      } else {
+        solution = "<br>Pastikan perizinan kamera aktif di Pengaturan Browser & OS.";
+      }
+
+      diagMsg.innerHTML = `<strong>Error Detail:</strong> ${escapeHtml(errText)}${solution}`;
+    }
+
+    function hideDiagnostic() {
+      document.getElementById('cameraDiagnosticBox').classList.add('hidden');
+    }
+
+    function toggleVoiceMode(enabled) {
+      isVoiceModeActive = enabled;
+      const micIcon = document.getElementById('voiceMicIcon');
+      if (enabled) {
+        micIcon.className = "p-2.5 bg-emerald-600 text-white rounded-xl animate-pulse";
+        showToast("Mode Suara Aktif. Gunakan ucapan diakhiri 'ok' / 'lanjut' atau 'skip'.", "success");
+      } else {
+        micIcon.className = "p-2.5 bg-indigo-800 text-indigo-300 rounded-xl";
+        stopVoiceListening();
+        showToast("Mode Suara Dinonaktifkan.", "success");
       }
     }
 
