@@ -42,11 +42,7 @@
     }
 
     /* Ukuran Kamera Scanner Ringkas */
-    #reader video {
-      max-height: 180px !important;
-      object-fit: cover !important;
-      border-radius: 12px;
-    }
+    #reader video { border-radius: 12px; }
 
     /* Mode ekspor PDF */
     .pdf-mode .no-print { display: none !important; }
@@ -499,8 +495,27 @@
       if (isScannerRunning) stopScanner().then(startScanner);
     }
 
+    // ===== Akurasi scan: validasi checksum EAN/UPC + verifikasi beberapa kali baca =====
+    let scanVotes = { code: '', n: 0, t: 0 };
+    function gs1Valid(c) {
+      let sum = 0;
+      for (let i = 0; i < c.length - 1; i++) sum += Number(c[c.length - 2 - i]) * (i % 2 === 0 ? 3 : 1);
+      return (10 - (sum % 10)) % 10 === Number(c[c.length - 1]);
+    }
+    function checksumOk(c) { return /^\d+$/.test(c) && [8, 12, 13, 14].includes(c.length) ? gs1Valid(c) : true; }
+    function confirmScan(code) {
+      const now = Date.now();
+      if (scanVotes.code === code && now - scanVotes.t < 1500) scanVotes.n++; else scanVotes = { code, n: 1, t: now };
+      scanVotes.t = now;
+      const need = checksumOk(code) ? 2 : 6; // kode dengan checksum salah butuh pembacaan sangat stabil
+      if (scanVotes.n < need) return false;
+      scanVotes = { code: '', n: 0, t: 0 };
+      return true;
+    }
+
     function onScanSuccess(decodedText) {
       if (!isScannerRunning || isScanBusy) return;
+      if (!confirmScan(decodedText)) return;
       isScanBusy = true;
       pauseScanner(true); // pembacaan barcode dijeda, video tetap hidup untuk foto produk
       currentScannedBarcode = decodedText;
@@ -545,8 +560,8 @@
       const overlay = document.getElementById('scannerOverlay'), stopBtn = document.getElementById('stopScanBtn');
       try {
         if (typeof Html5Qrcode === 'undefined') throw new Error('Library scanner gagal dimuat (cek koneksi internet).');
-        if (!html5QrcodeScanner) html5QrcodeScanner = new Html5Qrcode("reader", { experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
-        const config = { fps: 10, qrbox: { width: 200, height: 120 } };
+        if (!html5QrcodeScanner) html5QrcodeScanner = new Html5Qrcode("reader", { formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E, Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.QR_CODE], experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+        const config = { fps: 15, qrbox: (vw, vh) => ({ width: Math.floor(vw * 0.9), height: Math.floor(Math.min(vh * 0.45, 200)) }) };
         const tiers = selectedDeviceId ? [selectedDeviceId] : [{ facingMode: "environment" }, { facingMode: "user" }];
         let started = false, lastErr = null;
         for (const t of tiers) {
@@ -559,6 +574,7 @@
           else throw lastErr || new Error("NotFoundError");
         }
         isScannerRunning = true;
+        try { await html5QrcodeScanner.applyVideoConstraints({ width: { ideal: 1280 }, height: { ideal: 720 }, advanced: [{ focusMode: 'continuous' }] }); } catch (e) { console.warn("Constraint resolusi/fokus tidak didukung:", e); }
         setBadge("Kamera Aktif", "bg-emerald-100 text-emerald-700");
         overlay.classList.add('hidden'); stopBtn.classList.remove('hidden');
         getCamerasList();
