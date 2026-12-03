@@ -513,12 +513,20 @@
       return true;
     }
 
+    // Normalisasi kode: barcode berawalan "08" disimpan tanpa angka 0 di depannya
+    function normalizeBarcode(code) {
+      let c = String(code).trim();
+      if (/^00\d{11}$/.test(c)) c = c.slice(1); // EAN-13 berawalan 0 sama dengan UPC-A 12 digit
+      if (c.startsWith('08')) c = c.slice(1);
+      return c;
+    }
+
     function onScanSuccess(decodedText) {
       if (!isScannerRunning || isScanBusy) return;
       if (!confirmScan(decodedText)) return;
       isScanBusy = true;
       pauseScanner(true); // pembacaan barcode dijeda, video tetap hidup untuk foto produk
-      currentScannedBarcode = decodedText;
+      currentScannedBarcode = normalizeBarcode(decodedText);
       currentScannedImage = '';
       document.getElementById('photoBarcodeText').innerText = decodedText;
       document.getElementById('photoBar').classList.remove('hidden');
@@ -803,7 +811,7 @@
 
     function handleManualSubmit(e) {
       e.preventDefault();
-      const barcode = document.getElementById('manualBarcode').value.trim();
+      const barcode = normalizeBarcode(document.getElementById('manualBarcode').value);
       const name = document.getElementById('manualName').value.trim();
       const qty = parseInt(document.getElementById('manualQty').value, 10);
       const note = document.getElementById('manualNote').value.trim();
