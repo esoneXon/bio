@@ -127,6 +127,27 @@
         </div>
       </div>
 
+      <!-- Card Alur Input Setelah Scan -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <h2 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2"><i class="fa-solid fa-sliders text-indigo-600"></i> Alur Input Setelah Scan</h2>
+        <div class="space-y-3">
+      <div class="flex items-center justify-between gap-3">
+        <div><p class="text-xs font-semibold text-slate-700">Input nama barang</p><p class="text-[11px] text-slate-400">Jika mati, nama = nama lama / nomor barcode</p></div>
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input type="checkbox" id="switchAskName" checked onchange="setFlowSetting('askName', this.checked)" class="sr-only peer">
+          <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+        </label>
+      </div>
+      <div class="flex items-center justify-between gap-3">
+        <div><p class="text-xs font-semibold text-slate-700">Catatan tambahan</p><p class="text-[11px] text-slate-400">Jika mati, langsung simpan setelah stok</p></div>
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input type="checkbox" id="switchAskNote" checked onchange="setFlowSetting('askNote', this.checked)" class="sr-only peer">
+          <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+        </label>
+      </div>
+        </div>
+      </div>
+
       <!-- Card Camera Scanner Ringkas -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
         <div class="flex items-center justify-between mb-3">
@@ -396,8 +417,26 @@
     </div>
   </div>
 
+  <!-- Bar Foto Produk + FAB (muncul setelah barcode terbaca) -->
+  <div id="photoBar" class="hidden fixed bottom-5 inset-x-0 z-40 px-4 no-print pointer-events-none">
+    <div class="max-w-md mx-auto flex items-end justify-between gap-3">
+      <div class="pointer-events-auto bg-slate-900/90 text-white rounded-2xl px-4 py-3 text-xs shadow-xl backdrop-blur">
+        <div class="font-bold mb-0.5"><i class="fa-solid fa-circle-check text-emerald-400"></i> Barcode terbaca</div>
+        <div id="photoBarcodeText" class="font-mono text-indigo-300 mb-2"></div>
+        <div>Arahkan kamera ke produk, lalu tekan tombol kamera.</div>
+        <div class="flex gap-4 mt-2">
+          <button onclick="skipProductPhoto()" class="underline text-amber-300">Lewati foto</button>
+          <button onclick="cancelScanFlow()" class="underline text-slate-300">Batal</button>
+        </div>
+      </div>
+      <button onclick="takeProductPhoto()" title="Ambil foto produk" class="pointer-events-auto w-16 h-16 shrink-0 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-2xl shadow-2xl ring-4 ring-white flex items-center justify-center">
+        <i class="fa-solid fa-camera"></i>
+      </button>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+  <div id="toast" class="fixed bottom-28 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
     <div class="bg-slate-800 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-sm">
       <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
       <span id="toastMessage">Pesan notifikasi</span>
@@ -463,11 +502,28 @@
     function onScanSuccess(decodedText) {
       if (!isScannerRunning || isScanBusy) return;
       isScanBusy = true;
-      currentScannedImage = captureScanFrame();
-      pauseScanner();
+      pauseScanner(true); // pembacaan barcode dijeda, video tetap hidup untuk foto produk
       currentScannedBarcode = decodedText;
-      const existing = stockList.find(i => i.barcode === decodedText);
-      document.getElementById('modalBarcodeDisplay').innerText = decodedText;
+      currentScannedImage = '';
+      document.getElementById('photoBarcodeText').innerText = decodedText;
+      document.getElementById('photoBar').classList.remove('hidden');
+      document.getElementById('reader').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function takeProductPhoto() {
+      const img = captureScanFrame();
+      if (!img) { showToast("Gagal mengambil gambar. Coba lagi atau lewati foto.", "error"); return; }
+      currentScannedImage = img;
+      openNameStep();
+    }
+
+    function skipProductPhoto() { currentScannedImage = ''; openNameStep(); }
+
+    function openNameStep() {
+      document.getElementById('photoBar').classList.add('hidden');
+      const existing = stockList.find(i => i.barcode === currentScannedBarcode);
+      if (!settings.askName) { currentScannedName = existing ? existing.name : currentScannedBarcode; openQtyStep(); return; }
+      document.getElementById('modalBarcodeDisplay').innerText = currentScannedBarcode;
       const pv = document.getElementById('modalScanImg');
       pv.src = currentScannedImage; pv.classList.toggle('hidden', !currentScannedImage);
       document.getElementById('modalNameInput').value = existing ? existing.name : '';
@@ -515,9 +571,9 @@
       } finally { isScannerStarting = false; }
     }
 
-    function pauseScanner() {
+    function pauseScanner(keepVideo) {
       if (html5QrcodeScanner && isScannerRunning) {
-        try { html5QrcodeScanner.pause(true); } catch (e) { console.warn("Error pausing scanner:", e); }
+        try { html5QrcodeScanner.pause(!keepVideo); } catch (e) { console.warn("Error pausing scanner:", e); }
       }
     }
 
@@ -645,14 +701,27 @@
       }
     }
 
-    // ===== Alur Scan (3 langkah) =====
-    function handleStep1Submit(e) {
-      if (e) e.preventDefault();
-      const val = document.getElementById('modalNameInput').value.trim();
-      if (!val) { showToast("Nama barang wajib diisi!", "error"); return; }
-      currentScannedName = val;
+    // ===== Pengaturan alur input (switch) =====
+    function loadSettings() {
+      try { const s = JSON.parse(localStorage.getItem('stockSettings')) || {}; return { askName: s.askName !== false, askNote: s.askNote !== false }; }
+      catch (e) { return { askName: true, askNote: true }; }
+    }
+    const settings = loadSettings();
+
+    function setFlowSetting(key, val) {
+      settings[key] = val;
+      try { localStorage.setItem('stockSettings', JSON.stringify(settings)); } catch (e) {}
+      showToast((key === 'askName' ? 'Input nama ' : 'Catatan tambahan ') + (val ? 'diaktifkan' : 'dilewati'), "success");
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('switchAskName').checked = settings.askName;
+      document.getElementById('switchAskNote').checked = settings.askNote;
+    });
+
+    function openQtyStep() {
       document.getElementById('modalStep1').classList.add('hidden');
-      document.getElementById('modalNameDisplay').innerText = val;
+      document.getElementById('modalNameDisplay').innerText = currentScannedName;
       const q = document.getElementById('modalQtyInput');
       q.value = 1;
       document.getElementById('modalStep2').classList.remove('hidden');
@@ -660,11 +729,21 @@
       startVoiceListening(2);
     }
 
+    // ===== Alur Scan (3 langkah) =====
+    function handleStep1Submit(e) {
+      if (e) e.preventDefault();
+      const val = document.getElementById('modalNameInput').value.trim();
+      if (!val) { showToast("Nama barang wajib diisi!", "error"); return; }
+      currentScannedName = val;
+      openQtyStep();
+    }
+
     function handleStep2Submit(e) {
       if (e) e.preventDefault();
       const qty = parseInt(document.getElementById('modalQtyInput').value, 10);
       if (isNaN(qty) || qty <= 0) { showToast("Stok barang wajib diisi dengan angka positif!", "error"); return; }
       currentScannedQty = qty;
+      if (!settings.askNote) { document.getElementById('modalStep2').classList.add('hidden'); saveScannedData(""); return; }
       document.getElementById('modalStep2').classList.add('hidden');
       document.getElementById('modalNoteInput').value = '';
       document.getElementById('modalStep3').classList.remove('hidden');
@@ -702,7 +781,7 @@
 
     function cancelScanFlow() {
       stopVoiceListening();
-      ['modalStep1', 'modalStep2', 'modalStep3'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      ['modalStep1', 'modalStep2', 'modalStep3', 'photoBar'].forEach(id => document.getElementById(id).classList.add('hidden'));
       resumeScanner();
     }
 
