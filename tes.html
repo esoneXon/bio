@@ -762,17 +762,52 @@
       openQtyStep();
     }
 
+    // Suara balasan (text-to-speech)
+    let ttsVoice = null, ttsUtter = null;
+    function pickTtsVoice() {
+      try {
+        const vs = speechSynthesis.getVoices();
+        ttsVoice = vs.find(v => /^id[-_]ID$/i.test(v.lang)) || vs.find(v => /^id/i.test(v.lang)) || null;
+      } catch (e) {}
+    }
+    if ('speechSynthesis' in window) {
+      pickTtsVoice();
+      try { speechSynthesis.onvoiceschanged = pickTtsVoice; } catch (e) {}
+    }
+
+    function speakText(text, done) {
+      let called = false;
+      const fin = () => { if (!called) { called = true; if (done) done(); } };
+      try {
+        if (!('speechSynthesis' in window)) { fin(); return; }
+        if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        ttsUtter = u; // simpan referensi agar tidak di-garbage-collect sebelum selesai bicara
+        u.lang = 'id-ID';
+        if (ttsVoice) u.voice = ttsVoice;
+        u.rate = 1; u.volume = 1;
+        u.onend = fin; u.onerror = fin;
+        setTimeout(fin, 4000); // jaga-jaga jika event onend tidak terpanggil
+        // jeda singkat: beri waktu mikrofon/cancel() selesai dulu agar suara tidak terpotong
+        setTimeout(() => {
+          try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch (e) { fin(); }
+        }, 150);
+      } catch (e) { fin(); }
+    }
+
     function handleStep2Submit(e) {
       if (e) e.preventDefault();
       const qty = parseInt(document.getElementById('modalQtyInput').value, 10);
       if (isNaN(qty) || qty <= 0) { showToast("Stok barang wajib diisi dengan angka positif!", "error"); return; }
       currentScannedQty = qty;
-      if (!settings.askNote) { document.getElementById('modalStep2').classList.add('hidden'); saveScannedData(""); return; }
+      stopVoiceListening(); // jeda mikrofon agar suara 'stok' tidak ikut terekam
+      if (!settings.askNote) { document.getElementById('modalStep2').classList.add('hidden'); speakText('Stok ' + qty); saveScannedData(""); return; }
       document.getElementById('modalStep2').classList.add('hidden');
       document.getElementById('modalNoteInput').value = '';
       document.getElementById('modalStep3').classList.remove('hidden');
       setTimeout(() => document.getElementById('modalNoteInput').focus(), 100);
-      startVoiceListening(3);
+      currentVoiceStep = 3;
+      speakText('Stok ' + qty, () => { if (currentVoiceStep === 3) startVoiceListening(3); });
     }
 
     function handleStep3Submit(e) {
@@ -820,6 +855,7 @@
       upsertItem(barcode, name, qty, note);
       saveAndRefresh();
       showToast("Data manual disimpan!", "success");
+      speakText('Stok ' + qty);
       e.target.reset();
     }
 
