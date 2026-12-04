@@ -524,6 +524,12 @@
       return c;
     }
 
+    // Barcode berawalan 0 ditampilkan 2 kali: versi dengan 0 dan versi tanpa 0 di depan. Selain itu cukup 1.
+    function barcodeVariants(code) {
+      const c = String(code), t = c.replace(/^0+/, '');
+      return (c.startsWith('0') && t) ? [c, t] : [c];
+    }
+
     function onScanSuccess(decodedText) {
       if (!isScannerRunning || isScanBusy) return;
       if (!confirmScan(decodedText)) return;
@@ -531,6 +537,12 @@
       pauseScanner(true); // pembacaan barcode dijeda, video tetap hidup untuk foto produk
       currentScannedBarcode = normalizeBarcode(decodedText);
       currentScannedImage = '';
+      if (stockList.some(i => i.barcode === currentScannedBarcode)) {
+        // Barcode sudah pernah di-scan: tidak perlu foto lagi, cukup beri tahu lewat suara lalu lanjut isi stok
+        showToast("Barang telah di scan", "success");
+        speakText('Barang telah di scan', () => openNameStep());
+        return;
+      }
       document.getElementById('photoBarcodeText').innerText = decodedText;
       document.getElementById('photoBar').classList.remove('hidden');
       document.getElementById('reader').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -884,7 +896,7 @@
           <td class="py-3 px-3 text-xs font-semibold text-slate-500">${index + 1}</td>
           <td class="py-3 px-3">
             <div onclick="toggleBarcodeBlur(${actualIndex})" class="cursor-pointer inline-block bg-slate-50 p-1.5 rounded-xl border border-slate-200 hover:border-indigo-300 transition" title="Klik untuk unblur/blur">
-              <svg class="max-w-[150px] h-auto ${isClear ? 'barcode-clear' : 'barcode-blur'}"></svg>
+              ${barcodeVariants(item.barcode).map((v, vi) => `<svg style="display:block;${vi ? 'margin-top:6px' : ''}" class="max-w-[150px] h-auto ${isClear ? 'barcode-clear' : 'barcode-blur'}"></svg>`).join('')}
             </div>
           </td>
           <td class="py-3 px-3">
@@ -904,13 +916,15 @@
             </button>
           </td>`;
         tbody.appendChild(tr);
-        const svg = tr.querySelector('svg');
-        try {
-          JsBarcode(svg, item.barcode, { format: "CODE128", lineColor: "#0f172a", width: 1.4, height: 40, displayValue: true, fontSize: 10, margin: 4 });
-        } catch (e) {
-          console.error("Gagal render barcode:", e);
-          svg.outerHTML = '<span class="text-xs text-rose-500">Barcode tidak didukung</span>';
-        }
+        const vars = barcodeVariants(item.barcode);
+        tr.querySelectorAll('td:nth-child(2) svg').forEach((svg, vi) => {
+          try {
+            JsBarcode(svg, vars[vi], { format: "CODE128", lineColor: "#0f172a", width: 1.4, height: 40, displayValue: true, fontSize: 10, margin: 4 });
+          } catch (e) {
+            console.error("Gagal render barcode:", e);
+            svg.outerHTML = '<span class="text-xs text-rose-500">Barcode tidak didukung</span>';
+          }
+        });
       });
     }
 
@@ -1006,7 +1020,7 @@
       const c = document.createElement('canvas'), ctx = c.getContext('2d');
       ctx.font = '700 44px ' + font;
       const lines = wrapLines(ctx, it.name, W - 2 * P).slice(0, 3);
-      const nameH = lines.length * 56, iy = P + nameH + 24, by = iy + imgH + 24, bh = 190, sy = by + bh + 24;
+      const nameH = lines.length * 56, iy = P + nameH + 24, by = iy + imgH + 24, bh = barcodeVariants(it.barcode).length > 1 ? 340 : 190, sy = by + bh + 24;
       c.width = W; c.height = sy + stockH + P;
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
       ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#0f172a'; ctx.font = '700 44px ' + font;
@@ -1027,10 +1041,13 @@
         ctx.fillStyle = '#f8fafc'; roundRectPath(ctx, P, by, W - 2 * P, bh, 24); ctx.fill();
         ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.stroke();
         try {
-          const bcv = document.createElement('canvas');
-          JsBarcode(bcv, it.barcode, { format: "CODE128", lineColor: "#0f172a", background: "#f8fafc", width: 3, height: 100, displayValue: true, fontSize: 28, margin: 10 });
-          const k = Math.min((W - 2 * P - 40) / bcv.width, (bh - 20) / bcv.height, 1.5), bw2 = bcv.width * k, bh2 = bcv.height * k;
-          ctx.drawImage(bcv, P + (W - 2 * P - bw2) / 2, by + (bh - bh2) / 2, bw2, bh2);
+          const vs = barcodeVariants(it.barcode), slotH = bh / vs.length;
+          vs.forEach((v, vi) => {
+            const bcv = document.createElement('canvas');
+            JsBarcode(bcv, v, { format: "CODE128", lineColor: "#0f172a", background: "#f8fafc", width: 3, height: 100, displayValue: true, fontSize: 28, margin: 10 });
+            const k = Math.min((W - 2 * P - 40) / bcv.width, (slotH - 20) / bcv.height, 1.5), bw2 = bcv.width * k, bh2 = bcv.height * k;
+            ctx.drawImage(bcv, P + (W - 2 * P - bw2) / 2, by + slotH * vi + (slotH - bh2) / 2, bw2, bh2);
+          });
         } catch (e) {
           ctx.fillStyle = '#0f172a'; ctx.font = '600 32px monospace'; ctx.textBaseline = 'middle';
           ctx.fillText(it.barcode, W / 2, by + bh / 2);
@@ -1147,10 +1164,12 @@
       const rows = stockList.map((it, i) => {
         let bc;
         try {
-          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-          JsBarcode(svg, it.barcode, { format: "CODE128", lineColor: "#0f172a", width: 1.4, height: 40, displayValue: true, fontSize: 10, margin: 4 });
-          svg.setAttribute('class', 'bc');
-          bc = svg.outerHTML;
+          bc = barcodeVariants(it.barcode).map(v => {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            JsBarcode(svg, v, { format: "CODE128", lineColor: "#0f172a", width: 1.4, height: 40, displayValue: true, fontSize: 10, margin: 4 });
+            svg.setAttribute('class', 'bc'); svg.setAttribute('style', 'display:block;margin-bottom:6px');
+            return svg.outerHTML;
+          }).join('');
         } catch (e) { bc = '<span class="err">Barcode tidak didukung</span>'; }
         return `<tr><td class="no">${i + 1}</td>
           <td><div class="bcbox" onclick="t(this)" title="Klik untuk unblur/blur">${bc}</div></td>
@@ -1187,7 +1206,7 @@ td{padding:10px 12px;border-bottom:1px solid #e2e8f0;font-size:14px;vertical-ali
 <div id="lb" onclick="this.classList.remove('on')"><img alt=""></div>
 <script>
 function z(el){var b=document.getElementById('lb');b.querySelector('img').src=el.src;b.classList.add('on');}
-function t(el){var s=el.querySelector('svg');if(!s)return;var was=s.classList.contains('clear');document.querySelectorAll('svg.bc').forEach(function(x){x.classList.remove('clear')});if(!was)s.classList.add('clear');}
+function t(el){var s=el.querySelectorAll('svg.bc');if(!s.length)return;var was=s[0].classList.contains('clear');document.querySelectorAll('svg.bc').forEach(function(x){x.classList.remove('clear')});if(!was)for(var i=0;i<s.length;i++)s[i].classList.add('clear');}
 document.getElementById('q').addEventListener('input',function(){var v=this.value.toLowerCase(),n=0;document.querySelectorAll('tbody tr').forEach(function(r){var ok=r.textContent.toLowerCase().indexOf(v)>-1;r.style.display=ok?'':'none';if(ok)n++;});document.getElementById('none').style.display=n?'none':'block';});
 <\/script></body></html>`;
       const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
@@ -1208,13 +1227,16 @@ document.getElementById('q').addEventListener('input',function(){var v=this.valu
 
       const slides = stockList.map((it, i) => {
         let bc = '';
+        const bcv = barcodeVariants(it.barcode);
         try {
-          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-          JsBarcode(svg, it.barcode, { format: "CODE128", lineColor: "#0f172a", width: 2, height: 70, displayValue: true, fontSize: 14, margin: 6 });
-          const w = parseFloat(svg.getAttribute('width')) || 200, h = parseFloat(svg.getAttribute('height')) || 100;
-          if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-          svg.setAttribute('width', '100%'); svg.removeAttribute('height'); svg.setAttribute('style', 'width:100%;height:auto');
-          bc = svg.outerHTML;
+          bc = bcv.map(v => {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            JsBarcode(svg, v, { format: "CODE128", lineColor: "#0f172a", width: 2, height: 70, displayValue: true, fontSize: 14, margin: 6 });
+            const w = parseFloat(svg.getAttribute('width')) || 200, h = parseFloat(svg.getAttribute('height')) || 100;
+            if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+            svg.setAttribute('width', '100%'); svg.removeAttribute('height'); svg.setAttribute('style', 'width:100%;height:auto');
+            return svg.outerHTML;
+          }).join('');
         } catch (e) { bc = '<span class="err">Barcode tidak didukung</span>'; }
         const face = it.image
           ? `<img class="ph" src="${it.image}" alt="Foto ${escapeHtml(it.name)}">`
@@ -1226,7 +1248,7 @@ document.getElementById('q').addEventListener('input',function(){var v=this.valu
             <span class="qty"><small>STOK</small><b class="${String(Number(it.qty)).length >= 5 ? 's3' : String(Number(it.qty)).length === 4 ? 's2' : ''}">${Number(it.qty)}</b></span>
             <div class="cap"><div class="nm">${escapeHtml(it.name)}</div></div>
           </div>
-          <div class="bcbox">${bc}</div>
+          <div class="bcbox${bcv.length > 1 ? ' two' : ''}">${bc}</div>
         </div>`;
       }).join('');
 
@@ -1258,8 +1280,8 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
 .qty small{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;color:#64748b}.qty b{display:block;font-size:44px;line-height:1.05;font-weight:800}.qty b.s2{font-size:34px}.qty b.s3{font-size:26px}
 .cap{position:absolute;left:0;right:0;bottom:0;padding:44px 14px 14px;background:linear-gradient(to top,rgba(15,23,42,.88),transparent);color:#fff}
 .nm{font-size:16px;font-weight:700;line-height:1.25;word-break:break-word}
-.bcbox{flex:none;background:#fff;padding:10px 12px 12px;display:flex;align-items:center;justify-content:center}.bcbox svg{display:block;width:100%;max-height:96px}.err{font-size:12px;color:#e11d48}
-.big{padding:8px 0 4px}.big svg{width:100%;height:auto;display:block}
+.bcbox{flex:none;background:#fff;padding:10px 12px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}.bcbox svg{display:block;width:100%;max-height:96px}.bcbox.two svg{max-height:74px}.err{font-size:12px;color:#e11d48}
+.big{padding:8px 0 4px}.big svg{width:100%;height:auto;display:block;margin-bottom:10px}
 .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 16px;min-height:28px}
 .chip{max-width:100%;font-size:11px;padding:4px 12px;border:1px solid #dfe3ee;border-radius:999px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip.act{background:#4b57d4;border-color:#4b57d4;color:#fff;font-weight:800;font-size:17px;padding:5px 18px}
@@ -1325,9 +1347,9 @@ document.getElementById('q').addEventListener('input',function(){
   tr.scrollLeft=0;setActive(first);
 });
 document.getElementById('bFlip').onclick=function(){
-  if(!cur)return;var d=D[+cur.dataset.i],p=document.getElementById('panel'),src=cur.querySelector('.bcbox svg');p.innerHTML='';
+  if(!cur)return;var d=D[+cur.dataset.i],p=document.getElementById('panel');p.innerHTML='';
   var h=document.createElement('h2');h.textContent=d.n;p.appendChild(h);
-  var w=document.createElement('div');w.className='big';if(src)w.appendChild(src.cloneNode(true));p.appendChild(w);
+  var w=document.createElement('div');w.className='big';[].slice.call(cur.querySelectorAll('.bcbox svg')).forEach(function(sv){w.appendChild(sv.cloneNode(true));});p.appendChild(w);
   var c=document.createElement('div');c.className='row';var a=document.createElement('span');a.textContent='Stok';var b=document.createElement('span');b.className='stk';b.textContent=String(d.q);
   c.appendChild(a);c.appendChild(b);p.appendChild(c);
   document.getElementById('sheet').classList.add('on');
@@ -1353,13 +1375,26 @@ document.getElementById('bMore').onclick=function(){
 };
 setActive(slides[0]||null);
 <\/script></body></html>`;
-      const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = fileName;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast(`File card (${fileName}) berhasil diekspor!`, "success");
+      const downloadCard = () => {
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = fileName;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`File card (${fileName}) berhasil diekspor!`, "success");
+      };
+      // Langsung tampilkan menu Bagikan (WhatsApp, Drive, dll). Jika perangkat tidak mendukung, file diunduh.
+      try {
+        const file = new File([html], fileName, { type: 'text/html' });
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: `Card Stok - ${baseName}`, text: `Card stok ${baseName} (${stockList.length} item)` })
+            .then(() => showToast("Card berhasil dibagikan!", "success"))
+            .catch(err => { if (!err || err.name !== 'AbortError') downloadCard(); });
+          return;
+        }
+      } catch (e) { /* lanjut ke unduh */ }
+      downloadCard();
     }
   </script>
 </body>
