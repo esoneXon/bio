@@ -1223,7 +1223,7 @@ document.getElementById('q').addEventListener('input',function(){var v=this.valu
           <div class="top">
             ${face}
             <span class="no">${String(i + 1).padStart(2, '0')}</span>
-            <span class="qty">Stok ${Number(it.qty)}</span>
+            <span class="qty"><small>STOK</small><b class="${String(Number(it.qty)).length >= 5 ? 's3' : String(Number(it.qty)).length === 4 ? 's2' : ''}">${Number(it.qty)}</b></span>
             <div class="cap"><div class="nm">${escapeHtml(it.name)}</div></div>
           </div>
           <div class="bcbox">${bc}</div>
@@ -1254,14 +1254,15 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
 .top{position:relative;flex:1;min-height:0;background:#e2e8f0}.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .nophoto{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.55);background:linear-gradient(160deg,#4b57d4 0%,#8b5cf6 60%,#ec4899 100%)}
 .no{position:absolute;top:12px;left:12px;font-size:11px;font-weight:700;color:#fff;background:rgba(15,23,42,.45);backdrop-filter:blur(6px);padding:3px 9px;border-radius:999px}
-.qty{position:absolute;top:12px;right:12px;font-size:12px;font-weight:800;color:#4b57d4;background:#fff;padding:4px 11px;border-radius:999px}
+.qty{position:absolute;top:12px;right:12px;min-width:72px;text-align:center;color:#4b57d4;background:#fff;padding:6px 14px 8px;border-radius:20px;box-shadow:0 6px 16px -6px rgba(15,23,42,.5)}
+.qty small{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;color:#64748b}.qty b{display:block;font-size:44px;line-height:1.05;font-weight:800}.qty b.s2{font-size:34px}.qty b.s3{font-size:26px}
 .cap{position:absolute;left:0;right:0;bottom:0;padding:44px 14px 14px;background:linear-gradient(to top,rgba(15,23,42,.88),transparent);color:#fff}
 .nm{font-size:16px;font-weight:700;line-height:1.25;word-break:break-word}
 .bcbox{flex:none;background:#fff;padding:10px 12px 12px;display:flex;align-items:center;justify-content:center}.bcbox svg{display:block;width:100%;max-height:96px}.err{font-size:12px;color:#e11d48}
 .big{padding:8px 0 4px}.big svg{width:100%;height:auto;display:block}
 .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 16px;min-height:28px}
 .chip{max-width:100%;font-size:11px;padding:4px 12px;border:1px solid #dfe3ee;border-radius:999px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chip.act{background:#4b57d4;border-color:#4b57d4;color:#fff;font-weight:600}
+.chip.act{background:#4b57d4;border-color:#4b57d4;color:#fff;font-weight:800;font-size:17px;padding:5px 18px}
 #none{display:none;text-align:center;color:#94a3b8;font-size:14px;padding:60px 16px}
 .bar{margin:20px auto 0;width:78%;height:56px;border-radius:999px;background:#4b57d4;display:flex;align-items:center;justify-content:space-around;box-shadow:0 12px 24px -10px rgba(75,87,212,.7)}
 .bar button{border:0;background:transparent;color:#fff;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer}
@@ -1269,7 +1270,7 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
 #sheet{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.55);display:none;align-items:flex-end;justify-content:center}#sheet.on{display:flex}
 .panel{width:100%;max-width:420px;background:#fff;border-radius:28px 28px 0 0;padding:22px 20px 28px}
 .panel h2{margin:0 0 14px;font-size:18px;word-break:break-word}.row{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid #eef0f6;font-size:13px}
-.row span:first-child{color:#94a3b8;flex:none}.row span:last-child{text-align:right;font-weight:600;word-break:break-word}
+.row span:first-child{color:#94a3b8;flex:none}.row span:last-child{text-align:right;font-weight:600;word-break:break-word}.row span.stk{font-size:30px;font-weight:800;color:#4b57d4;line-height:1.1}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:#1e293b;color:#fff;font-size:13px;padding:10px 16px;border-radius:12px;transition:.25s;pointer-events:none;z-index:60}#toast.on{opacity:1;transform:translateX(-50%)}
 @media (max-width:479px){body{padding:8px}.phone{border-radius:30px}}
 @media (min-width:480px){body{padding:32px 16px}}
@@ -1327,7 +1328,7 @@ document.getElementById('bFlip').onclick=function(){
   if(!cur)return;var d=D[+cur.dataset.i],p=document.getElementById('panel'),src=cur.querySelector('.bcbox svg');p.innerHTML='';
   var h=document.createElement('h2');h.textContent=d.n;p.appendChild(h);
   var w=document.createElement('div');w.className='big';if(src)w.appendChild(src.cloneNode(true));p.appendChild(w);
-  var c=document.createElement('div');c.className='row';var a=document.createElement('span');a.textContent='Stok';var b=document.createElement('span');b.textContent=String(d.q);
+  var c=document.createElement('div');c.className='row';var a=document.createElement('span');a.textContent='Stok';var b=document.createElement('span');b.className='stk';b.textContent=String(d.q);
   c.appendChild(a);c.appendChild(b);p.appendChild(c);
   document.getElementById('sheet').classList.add('on');
 };
@@ -1345,7 +1346,7 @@ document.getElementById('bMore').onclick=function(){
   var h=document.createElement('h2');h.textContent=d.n;p.appendChild(h);
   [['Barcode',d.b],['Stok',String(d.q)],['Catatan',d.t||'-'],['Waktu',d.w||'-']].forEach(function(r){
     var row=document.createElement('div');row.className='row';
-    var a=document.createElement('span');a.textContent=r[0];var b=document.createElement('span');b.textContent=r[1];
+    var a=document.createElement('span');a.textContent=r[0];var b=document.createElement('span');b.textContent=r[1];if(r[0]==='Stok')b.className='stk';
     row.appendChild(a);row.appendChild(b);p.appendChild(row);
   });
   document.getElementById('sheet').classList.add('on');
