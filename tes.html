@@ -72,6 +72,75 @@
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+<!-- ===== Halaman Login ===== -->
+<div id="loginGate" class="fixed inset-0 z-[100] bg-slate-100 flex items-center justify-center p-4">
+  <form id="loginForm" class="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-100 p-6">
+    <div class="text-center mb-5">
+      <div class="mx-auto w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl mb-3"><i class="fa-solid fa-lock"></i></div>
+      <h1 class="text-lg font-bold text-slate-800">Masuk</h1>
+      <p class="text-xs text-slate-500 mt-1">Sesi berakhir otomatis setelah 5 menit tanpa aktivitas.</p>
+    </div>
+    <label for="loginUser" class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Username</label>
+    <input id="loginUser" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" class="w-full mb-3 px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+    <label for="loginPass" class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Password</label>
+    <input id="loginPass" type="password" autocomplete="current-password" class="w-full mb-3 px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+    <p id="loginErr" class="hidden text-xs text-rose-600 mb-3"></p>
+    <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold transition shadow">Masuk</button>
+  </form>
+</div>
+<script>
+(function () {
+  const KEY = 'stockSessionAt', TIMEOUT = 5 * 60 * 1000;           // sesi habis setelah 5 menit tanpa aktivitas
+  const H = '73e2215d07ce80081693d6952559d4333b99ee8d4e3b15f262943276e06b891b', B = 'dGtwbzppc21haWw=';                         // hash SHA-256 dari "username:password"
+  const $ = id => document.getElementById(id);
+  const gate = $('loginGate');
+  let authed = false, queue = [], fails = 0, lockUntil = 0, lastWrite = 0;
+  const lastAt = () => { try { return +localStorage.getItem(KEY) || 0; } catch (e) { return 0; } };
+  const valid = () => Date.now() - lastAt() < TIMEOUT;
+  function touch(force) {
+    const t = Date.now(); if (!force && t - lastWrite < 5000) return;
+    lastWrite = t; try { localStorage.setItem(KEY, String(t)); } catch (e) {}
+  }
+  function showErr(m) { const e = $('loginErr'); e.textContent = m || ''; e.classList.toggle('hidden', !m); }
+  function unlock() {
+    authed = true; gate.classList.add('hidden'); touch(true); showErr(''); $('loginPass').value = '';
+    queue.splice(0).forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
+  }
+  function lock(msg) {
+    authed = false; try { localStorage.removeItem(KEY); } catch (e) {}
+    try { if (typeof isScannerRunning !== 'undefined' && isScannerRunning && typeof stopScanner === 'function') stopScanner(); } catch (e) {}
+    try { if (typeof isVoiceModeActive !== 'undefined' && isVoiceModeActive && typeof toggleVoiceMode === 'function') { toggleVoiceMode(false); const t = $('voiceModeToggle'); if (t) t.checked = false; } } catch (e) {}
+    gate.classList.remove('hidden'); showErr(msg || ''); $('loginPass').value = '';
+  }
+  async function check(u, p) {
+    u = u.trim().toLowerCase();
+    try {
+      if (window.crypto && crypto.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(u + ':' + p));
+        return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('') === H;
+      }
+      return btoa(u + ':' + p) === B;
+    } catch (e) { return false; }
+  }
+  $('loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const wait = Math.ceil((lockUntil - Date.now()) / 1000);
+    if (wait > 0) { showErr('Terlalu banyak percobaan. Coba lagi dalam ' + wait + ' detik.'); return; }
+    if (await check($('loginUser').value, $('loginPass').value)) { fails = 0; unlock(); return; }
+    fails++;
+    if (fails >= 5) { fails = 0; lockUntil = Date.now() + 30000; showErr('Terlalu banyak percobaan. Coba lagi dalam 30 detik.'); }
+    else showErr('Username atau password salah.');
+    $('loginPass').value = '';
+  });
+  ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(ev =>
+    addEventListener(ev, () => { if (authed) touch(); }, { passive: true, capture: true }));
+  setInterval(() => { if (authed && !valid()) lock('Sesi berakhir (5 menit tanpa aktivitas). Silakan masuk lagi.'); }, 3000);
+  window.Auth = { ready(fn) { authed ? fn() : queue.push(fn); } };
+  window.authLogout = () => lock('Anda telah keluar.');
+  if (valid()) unlock(); else setTimeout(() => $('loginUser').focus(), 50);
+})();
+</script>
+
   <!-- Kartu Ekspor: selalu menempel di paling atas -->
   <div id="exportBar" class="no-print sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-md">
     <div class="max-w-7xl mx-auto px-3 py-2 flex items-center gap-2">
@@ -95,6 +164,9 @@
       <button onclick="openOnline()" id="btnOnline" title="Simpan online" class="relative shrink-0 px-2.5 sm:px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 shadow">
         <i class="fa-solid fa-cloud"></i><span class="hidden sm:inline">Online</span>
         <span id="onlineDot" class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full border border-white bg-slate-300"></span>
+      </button>
+      <button onclick="authLogout()" title="Keluar" class="shrink-0 px-2.5 sm:px-3 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 shadow">
+        <i class="fa-solid fa-right-from-bracket"></i>
       </button>
     </div>
   </div>
@@ -1819,7 +1891,17 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:#1e293b;color:#fff;font-size:13px;padding:10px 16px;border-radius:12px;transition:.25s;pointer-events:none;z-index:60}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .rlist{display:flex;flex-direction:column;gap:12px;padding:20px 16px 8px}
-.rk{display:flex;align-items:center;gap:14px;padding:14px;border-radius:24px;text-decoration:none;color:#fff;background:linear-gradient(160deg,#4b57d4 0%,#8b5cf6 60%,#ec4899 100%);box-shadow:0 14px 28px -14px rgba(30,41,90,.55)}
+.rk{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:24px;color:#fff;background:linear-gradient(160deg,#4b57d4 0%,#8b5cf6 60%,#ec4899 100%);box-shadow:0 14px 28px -14px rgba(30,41,90,.55)}
+.rk.ok{background:linear-gradient(160deg,#047857 0%,#10b981 60%,#34d399 100%)}
+.rl{display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit}
+.rc{border:0;cursor:pointer;width:100%;height:42px;border-radius:999px;font:inherit;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(255,255,255,.22);color:#fff}
+.rk.ok .rc{background:#fff;color:#047857}
+.rc:active{transform:scale(.98)}
+.dlgt{margin:0 0 18px;font-size:14px;line-height:1.5;color:#64748b}
+.btns{display:flex;gap:10px}
+.bt{flex:1;height:46px;border-radius:999px;border:1px solid #dfe3ee;background:#fff;font:inherit;font-weight:700;font-size:14px;color:#475569;cursor:pointer}
+.bt.ok{background:#10b981;border-color:#10b981;color:#fff}
+.bt.warn{background:#e11d48;border-color:#e11d48;color:#fff}
 .rn{flex:none;min-width:58px;height:58px;padding:0 8px;border-radius:18px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800}
 .ri{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .ri b{font-size:17px}
@@ -1850,7 +1932,7 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
     const m = /^rak_(\d+)$/.exec(room);
     if (m) { room = ROOM; rak = String(+m[1]); }
     const st = document.createElement('style');
-    st.textContent = 'body>*:not(#viewerApp):not(script){display:none!important}';
+    st.textContent = 'body>*:not(#viewerApp):not(#loginGate):not(script){display:none!important}';
     document.head.appendChild(st);
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(room)) { shell('<h1>Link tidak valid</h1>'); return; }
     try {
@@ -1859,19 +1941,44 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
     } catch (e) { console.error(e); shell('<h1>Gagal memuat Firebase</h1>'); }
   }
 
+  const ICON_OK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>';
+  const ICON_NO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8"/></svg>';
+
   function showRaks(f, room) {
     shell(`<h1>Riwayat Stok</h1><div class="views">${ICON_BOX}<span id="csub">Memuat…</span><span class="cnt" id="ccnt"></span></div><div class="rlist" id="rlist"></div>`);
     setLive('wait');
+    const sheet = $('csheet'); let rows = [];
+    sheet.addEventListener('click', e => { if (e.target === sheet) sheet.classList.remove('on'); });
+    // Tombol dicek / belum dicek per rak, dengan dialog konfirmasi
+    $('rlist').addEventListener('click', e => {
+      const b = e.target.closest('[data-rk]'); if (!b) return;
+      const r = rows.find(x => x.id === b.dataset.rk); if (!r) return;
+      const no = esc(r.no ?? r.id), isOk = !!r.checked;
+      $('cpanel').innerHTML = `<h2>${isOk ? `Batalkan tanda dicek Rak ${no}?` : `Yakin Rak ${no} sudah dicek?`}</h2>
+        <p class="dlgt">${isOk ? 'Rak ini akan kembali ditandai belum dicek.' : 'Pastikan semua barang di rak ini sudah benar-benar dicek. Rak akan ditandai sudah dicek.'}</p>
+        <div class="btns"><button class="bt" id="dNo">Batal</button><button class="bt ${isOk ? 'warn' : 'ok'}" id="dYes">${isOk ? 'Ya, batalkan' : 'Ya, sudah dicek'}</button></div>`;
+      sheet.classList.add('on');
+      $('dNo').onclick = () => sheet.classList.remove('on');
+      $('dYes').onclick = () => {
+        sheet.classList.remove('on');
+        f.fs.updateDoc(docRef(f, room, r.id), isOk ? { checked: false, checkedAt: f.fs.deleteField() } : { checked: true, checkedAt: f.fs.serverTimestamp() })
+          .catch(() => toast('Gagal menyimpan status dicek'));
+      };
+    });
     f.fs.onSnapshot(f.fs.query(colRef(f, room), f.fs.orderBy('no', 'desc')), snap => {
       setLive('ok');
-      const rows = []; snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
-      $('csub').textContent = rows.length + ' rak';
+      rows = []; snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
+      const ck = rows.filter(r => r.checked).length;
+      $('csub').textContent = rows.length + ' rak' + (ck ? ` \u00b7 ${ck} dicek` : '');
       $('rlist').innerHTML = rows.length ? rows.map(r => `
-        <a class="rk" href="${rackHref(room, r.id)}">
-          <span class="rn">${esc(r.no ?? r.id)}</span>
-          <div class="ri"><b>Rak ${esc(r.no ?? r.id)}</b><span>${Number(r.count) || 0} item &middot; total stok ${Number(r.totalQty) || 0}</span><small>${esc(fmtTime(r.updatedAt))}</small></div>
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
-        </a>`).join('') : '<div class="none" style="display:block">Belum ada rak yang tersimpan.</div>';
+        <div class="rk${r.checked ? ' ok' : ''}">
+          <a class="rl" href="${rackHref(room, r.id)}">
+            <span class="rn">${esc(r.no ?? r.id)}</span>
+            <div class="ri"><b>Rak ${esc(r.no ?? r.id)}</b><span>${Number(r.count) || 0} item &middot; total stok ${Number(r.totalQty) || 0}</span><small>${esc(fmtTime(r.updatedAt))}${r.checked && r.checkedAt ? ' &middot; Dicek ' + esc(fmtTime(r.checkedAt)) : ''}</small></div>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+          </a>
+          <button class="rc" data-rk="${esc(r.id)}">${r.checked ? ICON_OK + 'Sudah dicek' : ICON_NO + 'Belum dicek &middot; ketuk untuk tandai'}</button>
+        </div>`).join('') : '<div class="none" style="display:block">Belum ada rak yang tersimpan.</div>';
     }, e => { console.error(e); setLive('error'); $('csub').textContent = 'Cek Rules Firestore'; });
   }
 
@@ -2002,7 +2109,7 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
   }
 
   // ---------- Mulai ----------
-  if (window.IS_VIEWER) ready(startViewer);
+  if (window.IS_VIEWER) ready(() => Auth.ready(startViewer));
   else ready(() => {
     setStatus(Online.room ? 'idle' : 'off'); refreshUI();
     $('onlineHostUrl').addEventListener('input', e => { Online.hostUrl = e.target.value.trim(); LS.set('stockHostUrl', Online.hostUrl); refreshUI(); });
