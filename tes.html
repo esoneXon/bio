@@ -73,6 +73,72 @@
 <style>#reader.mirrored video { transform: scaleX(-1); }</style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+<!-- Splash screen -->
+<style>
+  #splash{position:fixed;inset:0;z-index:105;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:#fff;background:linear-gradient(160deg,#4f46e5,#1e1b4b);transition:opacity .35s,visibility .35s}
+  #splash.sky{background:linear-gradient(160deg,#0284c7,#0c4a6e)}
+  #splash.hide{opacity:0;visibility:hidden;pointer-events:none}
+  #splash .logo{width:88px;height:88px;border-radius:24px;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center}
+  #splashTitle{font-size:24px;font-weight:800}
+  #splashSub{font-size:13px;opacity:.85}
+  #splash .spin{width:30px;height:30px;margin-top:10px;border-radius:50%;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;animation:splashSpin .8s linear infinite}
+  @keyframes splashSpin{to{transform:rotate(360deg)}}
+  /* Loading halaman rak */
+  #splashName,#splashBar{display:none}
+  #splash.rak{background:radial-gradient(circle at 50% 40%,#115e59,#042f2e)}
+  #splash.rak .logo,#splash.rak .spin,#splash.rak #splashTitle{display:none}
+  #splashName{font-size:clamp(40px,14vw,76px);font-weight:900;letter-spacing:.12em;line-height:1.1}
+  #splashName span{display:inline-block;animation:splashWave 1.2s ease-in-out infinite}
+  #splash.rak #splashName{display:block}
+  #splashBar{width:min(240px,70vw);height:6px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden;order:1}
+  #splashBar i{display:block;width:40%;height:100%;border-radius:99px;background:#5eead4;animation:splashLoad 1.1s ease-in-out infinite}
+  #splash.rak #splashBar{display:block}
+  #splash.rak #splashSub{order:2}
+  @keyframes splashWave{0%,60%,100%{transform:translateY(0);opacity:.65}30%{transform:translateY(-10px);opacity:1}}
+  @keyframes splashLoad{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+</style>
+<div id="splash" class="no-print" role="status">
+  <div class="logo"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13.500 8v8M17 8v8"/></svg></div>
+  <div id="splashName" aria-label="SADEWA"><span aria-hidden="true" style="animation-delay:0.0s">S</span><span aria-hidden="true" style="animation-delay:0.1s">A</span><span aria-hidden="true" style="animation-delay:0.2s">D</span><span aria-hidden="true" style="animation-delay:0.3s">E</span><span aria-hidden="true" style="animation-delay:0.4s">W</span><span aria-hidden="true" style="animation-delay:0.5s">A</span></div>
+  <div id="splashBar"><i></i></div>
+  <div id="splashTitle">StockMaster Barcode</div>
+  <div id="splashSub">Memuat aplikasi…</div>
+  <div class="spin"></div>
+</div>
+<script>
+window.Splash = (function () {
+  const el = document.getElementById('splash'), MIN = 1200;
+  let since = 0, hideTimer = null, maxTimer = null;
+  function done() {
+    clearTimeout(hideTimer); clearTimeout(maxTimer);
+    hideTimer = setTimeout(() => el.classList.add('hide'), Math.max(0, MIN - (Date.now() - since)));
+  }
+  function show() {
+    const q = new URLSearchParams(location.search), room = q.get('room');
+    let rak = q.get('rak'), title = 'StockMaster Barcode', sub = 'Memuat aplikasi…', color = '';
+    if (room) {
+      const m = /^rak_(\d+)$/.exec(room); if (m) rak = String(+m[1]);
+      if (rak) { title = 'Rak ' + rak; sub = 'Memuat Rak ' + rak + '…'; color = 'rak'; }
+      else { title = 'Riwayat Stok'; sub = 'Memuat daftar rak…'; color = 'sky'; }
+    }
+    document.getElementById('splashTitle').textContent = title;
+    document.getElementById('splashSub').textContent = sub;
+    clearTimeout(hideTimer); clearTimeout(maxTimer);
+    el.className = 'no-print ' + color;
+    since = Date.now();
+    maxTimer = setTimeout(done, color === 'rak' ? 30000 : 12000); // jangan sampai tertahan jika internet bermasalah
+  }
+  show();
+  let sesi = 0; try { sesi = +localStorage.getItem('stockSessionAt') || 0; } catch (e) {}
+  if (!new URLSearchParams(location.search).get('room')) addEventListener('load', done);
+  else if (Date.now() - sesi >= 5 * 60 * 1000) done(); // belum login: tampilkan form masuk
+  return { show, done };
+})();
+</script>
+<!-- Watermark -->
+<div id="watermark" class="no-print" style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);z-index:110;pointer-events:none;white-space:nowrap;font-size:11px;line-height:1;font-weight:600;color:#475569;background:rgba(255,255,255,.85);padding:3px 10px;border-radius:999px;box-shadow:0 1px 4px rgba(15,23,42,.15)">
+  Created by Sadewa &bull; Made with <span aria-label="love" style="color:#e11d48">&#10084;&#65039;</span>
+</div>
 <!-- ===== Halaman Login ===== -->
 <div id="loginGate" class="fixed inset-0 z-[100] bg-slate-100 flex items-center justify-center p-4">
   <form id="loginForm" class="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-100 p-6">
@@ -2060,7 +2126,7 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
     const v = $('viewerApp'); v.className = '';
     v.innerHTML = `<style>${cvCss()}</style><div id="cv"><div class="phone">${inner}</div><div class="sheet" id="csheet"><div class="panel" id="cpanel"></div></div><div class="toast" id="ctoast"></div></div>`;
   }
-  const setLive = (state) => { const e = $('ccnt'); if (e) e.textContent = { ok: 'Realtime', wait: 'Menyambung…', error: 'Gagal terhubung' }[state]; };
+  const setLive = (state) => { if (state !== 'wait') Splash.done(); const e = $('ccnt'); if (e) e.textContent = { ok: 'Realtime', wait: 'Menyambung…', error: 'Gagal terhubung' }[state]; };
   function toast(m) { const t = $('ctoast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.k); toast.k = setTimeout(() => t.classList.remove('on'), 1800); }
 
   // Semua rak: ?room=rak_  |  Rak nomor N: ?room=rak_N
@@ -2068,17 +2134,18 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
   const allHref = room => '?room=' + encodeURIComponent(room);
 
   async function startViewer() {
+    Splash.show();
     let room = params.get('room'), rak = params.get('rak');
     const m = /^rak_(\d+)$/.exec(room);
     if (m) { room = ROOM; rak = String(+m[1]); }
     const st = document.createElement('style');
-    st.textContent = 'body>*:not(#viewerApp):not(#loginGate):not(script){display:none!important}';
+    st.textContent = 'body>*:not(#viewerApp):not(#loginGate):not(#splash):not(#watermark):not(script){display:none!important}';
     document.head.appendChild(st);
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(room)) { shell('<h1>Link tidak valid</h1>'); return; }
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(room)) { shell('<h1>Link tidak valid</h1>'); Splash.done(); return; }
     try {
       const f = await sdk();
       if (rak) showRak(f, room, rak); else showRaks(f, room);
-    } catch (e) { console.error(e); shell('<h1>Gagal memuat Firebase</h1>'); }
+    } catch (e) { console.error(e); shell('<h1>Gagal memuat Firebase</h1>'); Splash.done(); }
   }
 
   const ICON_OK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>';
