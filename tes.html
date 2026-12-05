@@ -203,6 +203,13 @@
           </span>
         </div>
 
+        <!-- Pilihan cara scan -->
+        <div class="grid grid-cols-2 gap-2 mb-2">
+          <button type="button" id="modeCameraBtn" onclick="setScanMode('camera'); this.blur()"><i class="fa-solid fa-camera"></i> Kamera</button>
+          <button type="button" id="modeDeviceBtn" onclick="setScanMode('device'); this.blur()"><i class="fa-solid fa-barcode"></i> Alat Scan</button>
+        </div>
+        <p id="scanModeHint" class="text-[11px] text-slate-500 mb-2"></p>
+
         <!-- Camera Device Selector Dropdown -->
         <div class="mb-2">
           <label class="hidden sm:block text-[11px] font-semibold text-slate-500 uppercase mb-1">Pilih Perangkat Kamera</label>
@@ -299,7 +306,7 @@
           </div>
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Jumlah Stok</label>
-            <input type="text" inputmode="numeric" pattern="[0-9]*" oninput="this.value=this.value.replace(/\D/g,'')" id="manualQty" required placeholder="Jumlah stok..." class="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="text" inputmode="numeric" autocomplete="off" data-stok pattern="[0-9]*" oninput="this.value=this.value.replace(/\D/g,'')" id="manualQty" required placeholder="Jumlah stok..." class="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
           </div>
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Catatan (Opsional)</label>
@@ -445,7 +452,7 @@
       <form onsubmit="handleStep2Submit(event)">
         <div class="mb-4">
           <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">Masukkan Jumlah Stok *</label>
-          <input type="text" inputmode="numeric" pattern="[0-9]*" oninput="this.value=this.value.replace(/\D/g,'')" id="modalQtyInput" required value="1" placeholder="Jumlah stok..." 
+          <input type="text" inputmode="numeric" autocomplete="off" data-stok pattern="[0-9]*" oninput="this.value=this.value.replace(/\D/g,'')" id="modalQtyInput" required value="1" placeholder="Jumlah stok..." 
             class="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
         </div>
         <div class="flex justify-end gap-2">
@@ -628,6 +635,114 @@
       if (e.key === 'Escape' && currentVoiceStep !== 0 || (e.key === 'Escape' && isScanBusy)) cancelScanFlow();
     });
 
+    // ===== Mode scan: kamera atau alat scan (USB / Bluetooth) =====
+    let scanMode = 'camera';
+    try { if (localStorage.getItem('stockScanMode') === 'device') scanMode = 'device'; } catch (e) {}
+
+    function renderScanMode() {
+      const base = 'py-2 rounded-lg text-xs font-semibold border transition ';
+      const on = 'bg-indigo-600 border-indigo-600 text-white', off = 'bg-white border-slate-300 text-slate-600';
+      document.getElementById('modeCameraBtn').className = base + (scanMode === 'camera' ? on : off);
+      document.getElementById('modeDeviceBtn').className = base + (scanMode === 'device' ? on : off);
+      document.getElementById('scanModeHint').innerText = scanMode === 'device'
+        ? 'Barcode dibaca oleh alat scan. Kamera hanya untuk memotret produk.'
+        : 'Barcode dibaca oleh kamera.';
+      document.querySelector('#scannerOverlay p').innerText = scanMode === 'device'
+        ? 'Alat scan siap. Aktifkan kamera untuk memotret produk'
+        : 'Klik tombol untuk mengaktifkan kamera scanner';
+    }
+
+    function setScanMode(mode) {
+      if (isScanBusy) { showToast('Selesaikan dulu barang yang sedang diinput', 'error'); return; }
+      scanMode = mode;
+      try { localStorage.setItem('stockScanMode', mode); } catch (e) {}
+      scanVotes = { code: '', n: 0, t: 0 };
+      playSfx('unlock');
+      renderScanMode();
+      if (mode === 'device' && !isScannerRunning) startScanner();
+    }
+    document.addEventListener('DOMContentLoaded', renderScanMode);
+
+    function onDeviceScan(code) {
+      if (isScanBusy) { showToast('Selesaikan dulu barang yang sedang diinput', 'error'); return; }
+      isScanBusy = true;
+      pauseScanner(true); // video tetap hidup untuk memotret
+      currentScannedBarcode = normalizeBarcode(code);
+      currentScannedImage = '';
+      if (stockList.some(i => i.barcode === currentScannedBarcode)) {
+        playSfx('scanDup');
+        showToast('Barang telah di scan', 'success');
+        setTimeout(() => speakText('Barang telah di scan', () => openNameStep()), 320);
+        return;
+      }
+      playSfx('scan');
+      if (!isScannerRunning) startScanner();
+      document.getElementById('photoBarcodeText').innerText = code;
+      document.getElementById('photoBar').classList.remove('hidden');
+    }
+
+    // ===== Pengaman kolom stok: maksimal 3 digit =====
+    let stokBlockUntil = 0;
+    function rejectStok(input) {
+      const baru = Date.now() > stokBlockUntil;
+      stokBlockUntil = Date.now() + 400; // sisa ketikan scanner ikut dibuang
+      input.value = '';
+      if (!baru) return;
+      const dariModal = input.id === 'modalQtyInput';
+      if (dariModal) stopVoiceListening(); // agar peringatan tidak terekam mikrofon
+      showToast('Input stok! Maksimal 3 digit angka', 'error');
+      speakText('input stok', () => {
+        if (dariModal && !document.getElementById('modalStep2').classList.contains('hidden')) startVoiceListening(2);
+      });
+    }
+
+    // Ketikan alat scan = karakter beruntun sangat cepat lalu Enter
+    let keyBuf = '', keyLast = 0;
+    window.addEventListener('keydown', e => {
+      if (window.IS_VIEWER || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!document.getElementById('loginGate').classList.contains('hidden')) return;
+      const el = e.target, now = Date.now();
+      const isEnd = e.key === 'Enter' || e.key === 'Tab';
+      const fast = now - keyLast < 100;
+
+      if (el.matches && el.matches('[data-stok]')) {
+        if (now <= stokBlockUntil) { e.preventDefault(); stokBlockUntil = now + 400; el.value = ''; return; }
+        if (isEnd) {
+          if (fast && keyBuf.length >= 4) { e.preventDefault(); rejectStok(el); }
+          keyBuf = ''; return;
+        }
+        if (e.key.length !== 1) return;
+        keyBuf = fast ? keyBuf + e.key : e.key; keyLast = now;
+        const selected = el.selectionEnd - el.selectionStart;
+        if (el.value.length - selected >= 3 || (keyBuf.length >= 4 && fast)) { e.preventDefault(); rejectStok(el); }
+        else if (!/\d/.test(e.key)) e.preventDefault();
+        return;
+      }
+
+      if (scanMode !== 'device') return;
+      if (el.id === 'manualBarcode') { // scan ke input manual: jangan langsung submit
+        if (e.key === 'Enter') { e.preventDefault(); document.getElementById('manualName').focus(); }
+        return;
+      }
+      if (el.matches && el.matches('input:not([type=checkbox]):not([type=radio]), textarea')) return;
+      if (['modalClear', 'modalOnline'].some(id => { const m = document.getElementById(id); return m && !m.classList.contains('hidden'); })) return;
+
+      if (!fast) keyBuf = '';
+      if (isEnd) {
+        if (keyBuf.length >= 4) { e.preventDefault(); e.stopPropagation(); onDeviceScan(keyBuf); }
+        keyBuf = '';
+      } else if (e.key.length === 1) { keyBuf += e.key; keyLast = now; }
+    }, true);
+
+    // Cadangan untuk keyboard layar / tempel teks
+    document.addEventListener('input', e => {
+      const el = e.target;
+      if (!el.matches('[data-stok]')) return;
+      if (Date.now() <= stokBlockUntil) { el.value = ''; return; }
+      if (el.value.replace(/\D/g, '').length > 3) rejectStok(el);
+      else el.value = el.value.replace(/\D/g, '');
+    });
+
     // ===== Kamera =====
     async function getCamerasList() {
       try {
@@ -681,7 +796,7 @@
     }
 
     function onScanSuccess(decodedText) {
-      if (!isScannerRunning || isScanBusy) return;
+      if (scanMode === 'device' || !isScannerRunning || isScanBusy) return;
       if (!confirmScan(decodedText)) return;
       isScanBusy = true;
       pauseScanner(true); // pembacaan barcode dijeda, video tetap hidup untuk foto produk
@@ -771,7 +886,7 @@
     function resumeScanner() {
       isScanBusy = false;
       if (!html5QrcodeScanner || !isScannerRunning) return; // jangan menyalakan kamera yang sengaja dimatikan
-      try { html5QrcodeScanner.resume(); }
+      try { if (html5QrcodeScanner.getState() === 3) html5QrcodeScanner.resume(); }
       catch (e) { console.warn("Error resuming scanner:", e); stopScanner().then(startScanner); }
     }
 
@@ -881,7 +996,7 @@
         if (isConfirm && content) done(() => handleStep1Submit());
       } else if (currentVoiceStep === 2) {
         const n = parseSpokenNumber(content);
-        if (!isNaN(n) && n > 0) {
+        if (!isNaN(n) && n > 0 && n <= 999) {
           document.getElementById('modalQtyInput').value = n;
           if (isConfirm) done(() => handleStep2Submit());
         }
