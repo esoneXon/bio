@@ -89,6 +89,9 @@
       <button onclick="exportToCardHTML()" title="Ekspor Card" class="shrink-0 px-2.5 sm:px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 shadow">
         <i class="fa-solid fa-id-card"></i> Card
       </button>
+      <button onclick="onlineSaveNow()" id="btnSaveFb" title="Simpan ke Firebase" class="shrink-0 px-2.5 sm:px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 shadow">
+        <i class="fa-solid fa-floppy-disk"></i><span class="hidden sm:inline">Simpan</span>
+      </button>
       <button onclick="openOnline()" id="btnOnline" title="Simpan online" class="relative shrink-0 px-2.5 sm:px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 shadow">
         <i class="fa-solid fa-cloud"></i><span class="hidden sm:inline">Online</span>
         <span id="onlineDot" class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full border border-white bg-slate-300"></span>
@@ -1731,6 +1734,23 @@ setActive(slides[0]||null);
     const t = $('onlineRules').textContent;
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
       .then(() => showToast('Rules disalin')).catch(() => showToast('Salin manual dari kotak hitam', 'error'));
+  };
+
+  // Tombol "Simpan": kirim sekarang ke Firebase (mengaktifkan Simpan Online otomatis bila belum aktif)
+  window.onlineSaveNow = async function () {
+    if (!stockList.length) { showToast('Belum ada data untuk disimpan', 'error'); return; }
+    const btn = $('btnSaveFb');
+    if (!Online.active) {
+      if (!Online.room) { Online.room = newRoom(); LS.set('stockRoomId', Online.room); }
+      Online.active = true; LS.set('stockOnlineActive', '1'); Online.lastSynced = {}; Online.rack = ''; refreshUI();
+    }
+    clearTimeout(Online.timer);
+    if (btn) { btn.disabled = true; btn.classList.add('animate-pulse'); }
+    while (Online.busy) await new Promise(r => setTimeout(r, 200));
+    await sync();
+    if (btn) { btn.disabled = false; btn.classList.remove('animate-pulse'); }
+    if (Online.status === 'ok') showToast('Tersimpan ke Firebase: ' + rackId());
+    else showToast('Gagal menyimpan. Cek koneksi dan Rules Firestore.', 'error');
   };
 
   // Tanda centang dari penonton (rak yang sedang aktif)
