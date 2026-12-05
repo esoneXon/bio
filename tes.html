@@ -70,6 +70,7 @@
       }
     }
   </style>
+<style>#reader.mirrored video { transform: scaleX(-1); }</style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
 <!-- ===== Halaman Login ===== -->
@@ -217,6 +218,9 @@
             <option value="">-- Deteksi Otomatis --</option>
           </select>
         </div>
+
+        <!-- Tombol mirror kamera -->
+        <button type="button" id="mirrorBtn" onclick="toggleMirror(); this.blur()" aria-pressed="false"></button>
 
         <!-- Box Frame Reader Kamera -->
         <div class="bg-slate-900 rounded-xl overflow-hidden relative min-h-[200px] flex items-center justify-center border border-slate-800">
@@ -742,6 +746,25 @@
       if (el.value.replace(/\D/g, '').length > 3) rejectStok(el);
       else el.value = el.value.replace(/\D/g, '');
     });
+
+    // ===== Mirror kamera (pratinjau dan hasil foto) =====
+    let isMirrored = false;
+    try { isMirrored = localStorage.getItem('stockMirror') === '1'; } catch (e) {}
+
+    function renderMirror() {
+      document.getElementById('reader').classList.toggle('mirrored', isMirrored);
+      const b = document.getElementById('mirrorBtn');
+      b.className = 'w-full mb-2 py-1.5 rounded-lg text-xs font-semibold border transition ' +
+        (isMirrored ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-300 text-slate-600');
+      b.innerHTML = '<i class="fa-solid fa-right-left"></i> Mirror Kamera: ' + (isMirrored ? 'Aktif' : 'Mati');
+      b.setAttribute('aria-pressed', String(isMirrored));
+    }
+    function toggleMirror() {
+      isMirrored = !isMirrored;
+      try { localStorage.setItem('stockMirror', isMirrored ? '1' : '0'); } catch (e) {}
+      renderMirror();
+    }
+    document.addEventListener('DOMContentLoaded', renderMirror);
 
     // ===== Kamera =====
     async function getCamerasList() {
@@ -1380,7 +1403,9 @@
         if (!v || !v.videoWidth) return '';
         const sc = Math.min(1, 640 / v.videoWidth), c = document.createElement('canvas');
         c.width = Math.round(v.videoWidth * sc); c.height = Math.round(v.videoHeight * sc);
-        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        const ctx = c.getContext('2d');
+        if (isMirrored) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(v, 0, 0, c.width, c.height);
         return c.toDataURL('image/jpeg', 0.7);
       } catch (e) { console.warn("Gagal mengambil gambar:", e); return ''; }
     }
