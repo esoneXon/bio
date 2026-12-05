@@ -89,6 +89,10 @@
       <button onclick="exportToCardHTML()" title="Ekspor Card" class="shrink-0 px-2.5 sm:px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 shadow">
         <i class="fa-solid fa-id-card"></i> Card
       </button>
+      <button onclick="openOnline()" id="btnOnline" title="Simpan online" class="relative shrink-0 px-2.5 sm:px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 shadow">
+        <i class="fa-solid fa-cloud"></i><span class="hidden sm:inline">Online</span>
+        <span id="onlineDot" class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full border border-white bg-slate-300"></span>
+      </button>
     </div>
   </div>
 
@@ -442,6 +446,69 @@
     </div>
   </div>
 
+  <!-- MODAL: Simpan Online -->
+  <div id="modalOnline" class="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 no-print" onclick="if(event.target===this)closeOnline()">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 border border-slate-100">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-cloud text-sky-600"></i> Simpan Online</h3>
+        <button onclick="closeOnline()" class="p-1.5 text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="flex items-center gap-2 mb-3 text-xs">
+        <span id="onlineStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
+        <span id="onlineStatusText" class="font-semibold text-slate-600">Nonaktif</span>
+      </div>
+      <p class="text-[11px] text-slate-500 mb-3 leading-relaxed">Saat aktif, daftar stok otomatis tersimpan online (Firebase Firestore) setiap ada perubahan. Siapa pun yang membuka link riwayat bisa melihatnya secara realtime dan mencentang barang.</p>
+
+      <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Alamat web aplikasi ini <span class="normal-case font-normal text-slate-400">(isi jika file ini dibuka dari penyimpanan HP)</span></label>
+      <input id="onlineHostUrl" type="url" placeholder="https://stok-saya.netlify.app/" class="w-full mb-3 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-sky-500">
+
+      <button id="onlineToggleBtn" onclick="onlineToggle()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-sm font-semibold transition shadow">Aktifkan Simpan Online</button>
+
+      <div id="onlineLinkBox" class="hidden mt-4">
+        <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Link riwayat (bisa dilihat & dicentang siapa saja yang punya link)</label>
+        <input id="onlineLink" readonly onclick="this.select()" class="w-full mb-2 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-[11px] font-mono">
+        <p id="onlineLinkWarn" class="hidden text-[11px] text-rose-600 mb-2">File ini dibuka dari penyimpanan lokal, jadi link di atas belum bisa dibuka orang lain. Upload file ini ke hosting, lalu isi "Alamat web aplikasi ini".</p>
+        <div class="flex gap-2">
+          <button onclick="onlineCopyLink()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold"><i class="fa-regular fa-copy"></i> Salin</button>
+          <button onclick="onlineShareLink()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold"><i class="fa-solid fa-share-nodes"></i> Bagikan</button>
+          <a id="onlineOpenLink" target="_blank" rel="noopener" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold text-center"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka</a>
+        </div>
+      </div>
+
+      <details class="mt-4 text-xs text-slate-600">
+        <summary class="cursor-pointer font-semibold text-slate-700">Panduan pasang sekali (Firestore proyek kuisidm)</summary>
+        <ol class="list-decimal pl-5 mt-2 space-y-1.5 leading-relaxed">
+          <li>Buka <b>console.firebase.google.com</b> → proyek <b>kuisidm</b> → <b>Firestore Database</b> → tab <b>Rules</b>.</li>
+          <li><b>Tambahkan</b> blok di bawah ini di dalam <code>match /databases/{database}/documents { ... }</code> (jangan hapus aturan lama kuis) → <b>Publish</b>.</li>
+          <li>Upload file HTML ini ke hosting statis (Netlify Drop, GitHub Pages, atau Firebase Hosting) agar link bisa dibuka orang lain.</li>
+        </ol>
+        <pre id="onlineRules" class="mt-2 p-2 bg-slate-900 text-emerald-300 rounded-lg text-[10px] overflow-x-auto">match /stokbarang/{room}/saves/{rest=**} {
+  allow read, write: if true;
+}</pre>
+        <button onclick="onlineCopyRules()" class="mt-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-[11px] font-semibold">Salin Rules</button>
+        <p class="mt-2 text-[11px] text-slate-500 leading-relaxed">Data stok disimpan di koleksi terpisah <b>stokbarang</b>, jadi tidak bercampur dengan data kuis.</p>
+        <p class="mt-2 text-[11px] text-amber-700 leading-relaxed">Catatan: tanpa login, siapa pun yang punya link bisa melihat <b>dan mengubah</b> data di sesi itu. Kode sesi dibuat acak dan panjang, jadi bagikan link hanya ke orang yang dipercaya.</p>
+      </details>
+    </div>
+  </div>
+
+  <!-- Tampilan Penonton (link riwayat) -->
+  <div id="viewerApp" class="hidden min-h-screen bg-slate-50 text-slate-800">
+    <header class="bg-sky-600 text-white sticky top-0 z-40 shadow-md">
+      <div class="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
+        <a id="vBack" href="#" class="hidden shrink-0 w-8 h-8 rounded-full bg-sky-500 hover:bg-sky-400 flex items-center justify-center"><i class="fa-solid fa-arrow-left"></i></a>
+        <div class="min-w-0 flex-1">
+          <h1 id="vTitle" class="text-base font-bold leading-tight truncate">Riwayat Stok</h1>
+          <p id="vSub" class="text-[11px] text-sky-100 truncate"></p>
+        </div>
+        <span class="shrink-0 flex items-center gap-1.5 text-[11px] bg-sky-700/60 px-2.5 py-1 rounded-full">
+          <span id="vDot" class="w-2 h-2 rounded-full bg-amber-300"></span><span id="vLive">Menyambung</span>
+        </span>
+      </div>
+    </header>
+    <div id="vBody" class="max-w-3xl mx-auto p-3 sm:p-4"></div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-28 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
     <div class="bg-slate-800 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-sm">
@@ -480,7 +547,7 @@
       renderTable(); updateStats();
       try { initSpeechRecognition(); } catch (e) { console.warn(e); }
       document.getElementById('printDate').innerText = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-      getCamerasList();
+      if (!window.IS_VIEWER) getCamerasList();
     });
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && currentVoiceStep !== 0 || (e.key === 'Escape' && isScanBusy)) cancelScanFlow();
@@ -912,7 +979,7 @@
         const tr = document.createElement('tr');
         tr.className = "hover:bg-slate-50/80 transition";
         tr.innerHTML = `
-          <td class="py-3 px-3 text-xs font-semibold text-slate-500">${index + 1}</td>
+          <td class="py-3 px-3 text-xs font-semibold text-slate-500">${index + 1}${typeof onlineCheckHtml === 'function' ? onlineCheckHtml(item) : ''}</td>
           <td class="py-3 px-3">
             <div onclick="toggleBarcodeBlur(${actualIndex})" class="cursor-pointer inline-block bg-slate-50 p-1.5 rounded-xl border border-slate-200 hover:border-indigo-300 transition" title="Klik untuk unblur/blur">
               ${barcodeVariants(item.barcode).map((v, vi) => `<svg style="display:block;${vi ? 'margin-top:6px' : ''}" class="max-w-[150px] h-auto ${isClear ? 'barcode-clear' : 'barcode-blur'}"></svg>`).join('')}
@@ -957,6 +1024,7 @@
       try { localStorage.setItem(storageKey, JSON.stringify(stockList)); }
       catch (e) { showToast("Gagal menyimpan ke penyimpanan browser!", "error"); }
       renderTable(); updateStats();
+      if (typeof onlineAfterSave === 'function') onlineAfterSave();
     }
 
     function deleteItem(index) {
@@ -1005,7 +1073,7 @@
     function clearAllData() {
       if (stockList.length === 0) return;
       if (confirm("Hapus SELURUH data stok barang?")) {
-        stockList = []; activeUnblurredBarcode = null;
+        if (typeof onlineBeforeClear === 'function') onlineBeforeClear(); stockList = []; activeUnblurredBarcode = null;
         saveAndRefresh();
         showToast(clearedMessage(afterDataCleared()), "success");
       }
@@ -1077,7 +1145,7 @@
       else if (clearStage === 1) { playSfx('confirm1'); clearStage = 2; renderClearModal(); }
       else {
         playSfx('confirm2');
-        stockList = []; activeUnblurredBarcode = null;
+        if (typeof onlineBeforeClear === 'function') onlineBeforeClear(); stockList = []; activeUnblurredBarcode = null;
         saveAndRefresh();
         closeClearFlow();
         showToast(clearedMessage(afterDataCleared()), "success");
@@ -1525,5 +1593,80 @@ setActive(slides[0]||null);
       downloadCard();
     }
   </script>
-</body>
-</html>
+<script>
+// ======================================================================
+// SIMPAN ONLINE (Firebase Firestore, proyek "kuisidm", koleksi terpisah "stokbarang")
+// ======================================================================
+(function () {
+  const FB_CONFIG = {
+    apiKey: "AIzaSyDG5v8O1XEAybZ-jeIBiZbEdW94n3KUX3w",
+    authDomain: "kuisidm.firebaseapp.com",
+    projectId: "kuisidm",
+    storageBucket: "kuisidm.firebasestorage.app",
+    messagingSenderId: "596850482999",
+    appId: "1:596850482999:web:173879f737a39013ea04b2"
+  };
+  const ROOT = 'stokbarang';   // koleksi khusus stok (tidak bercampur dengan data kuis)
+  const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+
+  const LS = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  const params = new URLSearchParams(location.search);
+  window.IS_VIEWER = !!params.get('room');
+
+  const fbKey = bc => 'k' + [...String(bc)].map(c => /[A-Za-z0-9_-]/.test(c) ? c : '~' + c.charCodeAt(0).toString(16)).join('');
+  const esc = t => (typeof escapeHtml === 'function' ? escapeHtml(t) : String(t ?? ''));
+  const SAFE_IMG = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
+
+  // ---------- Muat SDK Firebase (sekali) ----------
+  let FB = null;
+  async function sdk() {
+    if (FB) return FB;
+    const [appMod, fs] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js')]);
+    const app = appMod.initializeApp(FB_CONFIG, 'stok');
+    FB = { fs, db: fs.getFirestore(app) };
+    return FB;
+  }
+  const colRef = (f, room, ...p) => f.fs.collection(f.db, ROOT, room, ...p);
+  const docRef = (f, room, ...p) => f.fs.doc(f.db, ROOT, room, ...p);
+
+  // ---------- Thumbnail ----------
+  const thumbCache = new Map();
+  function makeThumb(dataUrl) {
+    return new Promise(resolve => {
+      if (!dataUrl) return resolve('');
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const sc = Math.min(1, 320 / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', 0.6));
+        } catch (e) { resolve(''); }
+      };
+      img.onerror = () => resolve('');
+      img.src = dataUrl;
+    });
+  }
+
+  // ======================================================================
+  // SISI PEMILIK (aplikasi stok)
+  // ======================================================================
+  const Online = {
+    active: LS.get('stockOnlineActive') === '1',
+    hostUrl: LS.get('stockHostUrl') || '',
+    room: LS.get('stockRoomId') || '',
+    saveId: LS.get('stockSaveId') || null,
+    lastSynced: {}, checks: {}, order: {}, orderSeq: Date.now(),
+    unsub: null, timer: null, busy: false, dirty: false, clearIntent: false, status: 'off'
+  };
+  window.Online = Online;
+
+  function setStatus(s) {
+    Online.status = s;
+    const map = {
+      off: ['Nonaktif', 'bg-slate-300'], syncing: ['Menyimpan…', 'bg-amber-400
