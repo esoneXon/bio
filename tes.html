@@ -969,12 +969,45 @@
       }
     }
 
+    // ===== Penomoran nama file ekspor: rak_sn1 -> rak_sn2 setelah data diekspor lalu dihapus sampai akhir =====
+    const EXPORTED_KEY = 'stockExportedSinceClear', FILENAME_KEY = 'stockFileName';
+
+    function markExported() { try { localStorage.setItem(EXPORTED_KEY, '1'); } catch (e) {} }
+
+    function saveFileName() {
+      try { localStorage.setItem(FILENAME_KEY, document.getElementById('customFileNameInput').value); } catch (e) {}
+    }
+
+    // Dipanggil setelah penghapusan data benar-benar selesai. Nama file naik 1 angka hanya jika data sudah pernah diekspor.
+    function afterDataCleared() {
+      let exported = false;
+      try { exported = localStorage.getItem(EXPORTED_KEY) === '1'; } catch (e) {}
+      if (!exported) return null;
+      try { localStorage.removeItem(EXPORTED_KEY); } catch (e) {}
+      const inp = document.getElementById('customFileNameInput');
+      const raw = inp.value.trim() || 'gudang1';
+      const m = raw.match(/^(.*?)(\d+)$/);
+      inp.value = m ? m[1] + String(parseInt(m[2], 10) + 1).padStart(m[2].length, '0') : raw + '2';
+      saveFileName();
+      return getCustomFileName();
+    }
+
+    function clearedMessage(nextName) {
+      return "Semua data stok dibersihkan!" + (nextName ? ` Nama file berikutnya: ${nextName}` : "");
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const inp = document.getElementById('customFileNameInput');
+      try { const v = localStorage.getItem(FILENAME_KEY); if (v) inp.value = v; } catch (e) {}
+      inp.addEventListener('input', saveFileName);
+    });
+
     function clearAllData() {
       if (stockList.length === 0) return;
       if (confirm("Hapus SELURUH data stok barang?")) {
         stockList = []; activeUnblurredBarcode = null;
         saveAndRefresh();
-        showToast("Semua data stok dibersihkan!", "success");
+        showToast(clearedMessage(afterDataCleared()), "success");
       }
     }
 
@@ -1047,7 +1080,7 @@
         stockList = []; activeUnblurredBarcode = null;
         saveAndRefresh();
         closeClearFlow();
-        showToast("Semua data stok dibersihkan!", "success");
+        showToast(clearedMessage(afterDataCleared()), "success");
       }
     }
 
@@ -1194,7 +1227,7 @@
           if (blob) downloadBlob(blob, jpgName(list[i], i + 1));
           await new Promise(r => setTimeout(r, 600)); // jeda agar browser tidak memblokir unduhan beruntun
         }
-        showToast(`${total} file JPG selesai diunduh!`, "success");
+        showToast(`${total} file JPG selesai diunduh!`, "success"); markExported();
       } catch (e) { console.error(e); showToast("Gagal mengekspor JPG!", "error"); }
       finally { isBatchBusy = false; }
     }
@@ -1211,7 +1244,7 @@
           const blob = await renderItemJPG(stockList[i]);
           if (blob) files.push(new File([blob], jpgName(stockList[i], i + 1), { type: 'image/jpeg' }));
         }
-        if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: 'Stok Barang' }); offerClearAfterShare(); }
+        if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: 'Stok Barang' }); markExported(); offerClearAfterShare(); }
         else showToast("Perangkat ini tidak bisa membagikan banyak file. Pakai Ekspor Semua JPG.", "error");
       } catch (e) {
         if (e.name !== 'AbortError') { console.error(e); showToast("Gagal membagikan. Coba Ekspor Semua JPG.", "error"); }
@@ -1245,7 +1278,7 @@
       showToast("Menyiapkan dokumen PDF...", "success");
       try {
         await html2pdf().set(opt).from(el).save();
-        showToast(`Dokumen .pdf (${fileName}) berhasil diunduh!`, "success");
+        showToast(`Dokumen .pdf (${fileName}) berhasil diunduh!`, "success"); markExported();
       } catch (e) {
         console.error(e); showToast("Gagal membuat PDF!", "error");
       } finally {
@@ -1310,7 +1343,7 @@ document.getElementById('q').addEventListener('input',function(){var v=this.valu
       a.href = url; a.download = fileName;
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast(`File .html (${fileName}) berhasil diekspor!`, "success");
+      showToast(`File .html (${fileName}) berhasil diekspor!`, "success"); markExported();
     }
 
     // ===== Ekspor Card (HTML) — layout carousel ala desain "Artworks" =====
@@ -1477,14 +1510,14 @@ setActive(slides[0]||null);
         a.href = url; a.download = fileName;
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast(`File card (${fileName}) berhasil diekspor!`, "success");
+        showToast(`File card (${fileName}) berhasil diekspor!`, "success"); markExported();
       };
       // Langsung tampilkan menu Bagikan (WhatsApp, Drive, dll). Jika perangkat tidak mendukung, file diunduh.
       try {
         const file = new File([html], fileName, { type: 'text/html' });
         if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
           navigator.share({ files: [file], title: `Card Stok - ${baseName}`, text: `Card stok ${baseName} (${stockList.length} item)` })
-            .then(() => { showToast("Card berhasil dibagikan!", "success"); offerClearAfterShare(); })
+            .then(() => { showToast("Card berhasil dibagikan!", "success"); markExported(); offerClearAfterShare(); })
             .catch(err => { if (!err || err.name !== 'AbortError') downloadCard(); });
           return;
         }
