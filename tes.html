@@ -460,7 +460,7 @@
         <span id="onlineStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
         <span id="onlineStatusText" class="font-semibold text-slate-600">Nonaktif</span>
       </div>
-      <p class="text-[11px] text-slate-500 mb-3 leading-relaxed">Saat aktif, daftar stok otomatis tersimpan online (Firebase Firestore) per rak setiap ada perubahan. Link riwayat menampilkan semua rak; klik satu rak untuk melihat card-nya secara realtime dan mencentang barang.</p>
+      <p class="text-[11px] text-slate-500 mb-3 leading-relaxed">Tekan tombol <b>Simpan</b> (ikon disket) di toolbar: seluruh daftar stok tersimpan ke Firebase sebagai rak bernomor (1, 2, 3, ...). Link riwayat menampilkan semua rak; buka satu rak untuk melihat card-nya seperti Ekspor Card, lengkap dengan centang barang.</p>
 
       <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Alamat web aplikasi ini <span class="normal-case font-normal text-slate-400">(isi jika file ini dibuka dari penyimpanan HP)</span></label>
       <input id="onlineHostUrl" type="url" placeholder="https://stok-saya.netlify.app/" class="w-full mb-3 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-sky-500">
@@ -1114,9 +1114,9 @@
     function renderClearModal() {
       const totalQty = stockList.reduce((a, it) => a + Number(it.qty), 0);
       const cfg = [
-        { icon: 'fa-solid fa-share-nodes', wrap: 'bg-emerald-100 text-emerald-600', badge: '', badgeCls: 'hidden',
-          title: 'Dokumen berhasil dibagikan', text: `Hapus semua data stok (${stockList.length} barang, total ${totalQty} unit) dari aplikasi ini?`,
-          cancel: 'Simpan dulu', ok: 'Ya, hapus' },
+        { icon: window.clearSrc === 'fb' ? 'fa-solid fa-cloud-arrow-up' : 'fa-solid fa-share-nodes', wrap: 'bg-emerald-100 text-emerald-600', badge: '', badgeCls: 'hidden',
+          title: window.clearSrc === 'fb' ? `Tersimpan sebagai rak ${window.clearRackNo}` : 'Dokumen berhasil dibagikan', text: `Hapus semua data stok (${stockList.length} barang, total ${totalQty} unit) dari aplikasi ini?`,
+          cancel: window.clearSrc === 'fb' ? 'Jangan hapus' : 'Simpan dulu', ok: 'Ya, hapus' },
         { icon: 'fa-solid fa-triangle-exclamation', wrap: 'bg-amber-100 text-amber-600', badge: 'Konfirmasi 1/2', badgeCls: 'bg-amber-100 text-amber-700',
           title: 'Yakin hapus semua data?', text: `${stockList.length} barang akan dihapus dari aplikasi ini.`,
           cancel: 'Batal', ok: 'Ya, lanjut' },
@@ -1141,7 +1141,7 @@
       document.getElementById('modalClear').classList.remove('hidden');
     }
 
-    function closeClearFlow() { document.getElementById('modalClear').classList.add('hidden'); clearStage = 0; }
+    function closeClearFlow() { document.getElementById('modalClear').classList.add('hidden'); clearStage = 0; window.clearSrc = ''; }
 
     function clearFlowNext() {
       if (clearStage === 0) { playSfx('offer'); clearStage = 1; renderClearModal(); }
@@ -1598,8 +1598,9 @@ setActive(slides[0]||null);
   </script>
 <script>
 // ======================================================================
-// SIMPAN ONLINE PER RAK (Firebase Firestore, proyek "kuisidm", koleksi "stokbarang")
-// Struktur: stokbarang/{room}/raks/{rak}  +  .../raks/{rak}/cards/{kode}
+// SIMPAN KE FIREBASE (Firestore, proyek "kuisidm", koleksi "stokbarang")
+// Setiap tekan Simpan = 1 rak baru bernomor (1, 2, 3, ...)
+// stokbarang/{room}/raks/{no}  +  .../raks/{no}/cards/{kode}
 // ======================================================================
 (function () {
   const FB_CONFIG = {
@@ -1610,7 +1611,7 @@ setActive(slides[0]||null);
     messagingSenderId: "596850482999",
     appId: "1:596850482999:web:173879f737a39013ea04b2"
   };
-  const ROOT = 'stokbarang';
+  const ROOT = 'stokbarang', ROOM = 'rak_';   // link semua rak: ?room=rak_
   const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -1624,7 +1625,6 @@ setActive(slides[0]||null);
   const esc = t => escapeHtml(t);
   const SAFE_IMG = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
 
-  // ---------- Muat SDK Firebase (sekali) ----------
   let FB = null;
   async function sdk() {
     if (FB) return FB;
@@ -1635,7 +1635,6 @@ setActive(slides[0]||null);
   const colRef = (f, room, ...p) => f.fs.collection(f.db, ROOT, room, 'raks', ...p);
   const docRef = (f, room, rak, ...p) => f.fs.doc(f.db, ROOT, room, 'raks', rak, ...p);
 
-  // ---------- Thumbnail ----------
   const thumbCache = new Map();
   function thumbFor(dataUrl) {
     if (!dataUrl) return Promise.resolve('');
@@ -1645,11 +1644,11 @@ setActive(slides[0]||null);
       img.onload = () => {
         let out = '';
         try {
-          const sc = Math.min(1, 320 / Math.max(img.width, img.height));
+          const sc = Math.min(1, 400 / Math.max(img.width, img.height));
           const c = document.createElement('canvas');
           c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          out = c.toDataURL('image/jpeg', 0.6);
+          out = c.toDataURL('image/jpeg', 0.65);
         } catch (e) {}
         thumbCache.set(dataUrl, out); resolve(out);
       };
@@ -1661,66 +1660,40 @@ setActive(slides[0]||null);
   // ======================================================================
   // SISI PEMILIK (aplikasi stok)
   // ======================================================================
-  const Online = {
-    active: LS.get('stockOnlineActive') === '1',
-    hostUrl: LS.get('stockHostUrl') || '',
-    room: LS.get('stockRoomId') || '',
-    rack: '', lastSynced: {}, checks: {}, order: {}, orderSeq: Date.now(),
-    unsub: null, timer: null, busy: false, dirty: false, clearIntent: false, status: 'off'
-  };
+  const Online = { hostUrl: LS.get('stockHostUrl') || '', room: ROOM, busy: false, status: 'off' };
   window.Online = Online;
 
   function setStatus(s) {
     Online.status = s;
     const m = {
-      off: ['Nonaktif', 'bg-slate-300'], syncing: ['Menyimpan…', 'bg-amber-400'],
+      off: ['Belum ada link', 'bg-slate-300'], idle: ['Siap menyimpan', 'bg-sky-500'], syncing: ['Menyimpan…', 'bg-amber-400'],
       ok: ['Tersimpan online', 'bg-emerald-500'], error: ['Gagal menyimpan (cek Rules Firestore)', 'bg-rose-500']
     }[s];
     ['onlineStatusDot', 'onlineDot'].forEach(id => {
-      const e = $(id); if (e) e.className = e.className.replace(/bg-(slate|amber|emerald|rose)-\d+/g, '') + ' ' + m[1];
+      const e = $(id); if (e) e.className = e.className.replace(/bg-(slate|amber|emerald|rose|sky)-\d+/g, '') + ' ' + m[1];
     });
     const t = $('onlineStatusText'); if (t) t.textContent = m[0];
   }
-
-  const newRoom = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(36).padStart(2, '0')).join('');
-  const rackId = () => getCustomFileName();
+  function ensureRoom() { Online.room = ROOM; }
   function linkUrl() {
     if (!Online.room) return '';
     const base = Online.hostUrl || location.href.split(/[?#]/)[0];
     return base + (base.includes('?') ? '&' : '?') + 'room=' + Online.room;
   }
   function refreshUI() {
-    const on = Online.active;
-    const btn = $('onlineToggleBtn');
-    if (btn) {
-      btn.textContent = on ? 'Matikan Simpan Online' : 'Aktifkan Simpan Online';
-      btn.className = btn.className.replace(/bg-(sky|rose)-(600|700)/g, '').replace(/hover:bg-(sky|rose)-\d+/g, '') + (on ? ' bg-rose-600 hover:bg-rose-700' : ' bg-sky-600 hover:bg-sky-700');
-    }
+    const btn = $('onlineToggleBtn'); if (btn) btn.classList.add('hidden');
     const hu = $('onlineHostUrl'); if (hu && document.activeElement !== hu) hu.value = Online.hostUrl;
-    const showLink = on && !!Online.room;
-    $('onlineLinkBox').classList.toggle('hidden', !showLink);
-    if (showLink) {
+    const has = !!Online.room;
+    $('onlineLinkBox').classList.toggle('hidden', !has);
+    if (has) {
       $('onlineLink').value = linkUrl();
       $('onlineOpenLink').href = linkUrl();
       $('onlineLinkWarn').classList.toggle('hidden', !(location.protocol === 'file:' && !Online.hostUrl));
     }
   }
-  window.openOnline = () => { $('modalOnline').classList.remove('hidden'); refreshUI(); };
+  window.openOnline = () => { ensureRoom(); if (Online.status === 'off') setStatus('idle'); refreshUI(); $('modalOnline').classList.remove('hidden'); };
   window.closeOnline = () => $('modalOnline').classList.add('hidden');
-
-  window.onlineToggle = function () {
-    if (Online.active) {
-      Online.active = false; LS.set('stockOnlineActive', '0');
-      clearTimeout(Online.timer); if (Online.unsub) { Online.unsub(); Online.unsub = null; }
-      setStatus('off'); refreshUI(); showToast('Simpan online dimatikan. Data lama tetap tersimpan online.');
-      return;
-    }
-    Online.hostUrl = $('onlineHostUrl').value.trim(); LS.set('stockHostUrl', Online.hostUrl);
-    if (!Online.room) { Online.room = newRoom(); LS.set('stockRoomId', Online.room); }
-    Online.active = true; LS.set('stockOnlineActive', '1');
-    Online.lastSynced = {}; Online.rack = '';
-    refreshUI(); schedule(0); showToast('Simpan online aktif');
-  };
+  window.onlineToggle = () => { ensureRoom(); refreshUI(); };
   window.onlineCopyLink = function () {
     const done = () => showToast('Link disalin');
     (navigator.clipboard ? navigator.clipboard.writeText(linkUrl()) : Promise.reject()).then(done)
@@ -1731,180 +1704,308 @@ setActive(slides[0]||null);
     else window.onlineCopyLink();
   };
   window.onlineCopyRules = function () {
-    const t = $('onlineRules').textContent;
-    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
+    (navigator.clipboard ? navigator.clipboard.writeText($('onlineRules').textContent) : Promise.reject())
       .then(() => showToast('Rules disalin')).catch(() => showToast('Salin manual dari kotak hitam', 'error'));
   };
 
-  // Tombol "Simpan": kirim sekarang ke Firebase (mengaktifkan Simpan Online otomatis bila belum aktif)
-  window.onlineSaveNow = async function () {
-    if (!stockList.length) { showToast('Belum ada data untuk disimpan', 'error'); return; }
-    const btn = $('btnSaveFb');
-    if (!Online.active) {
-      if (!Online.room) { Online.room = newRoom(); LS.set('stockRoomId', Online.room); }
-      Online.active = true; LS.set('stockOnlineActive', '1'); Online.lastSynced = {}; Online.rack = ''; refreshUI();
-    }
-    clearTimeout(Online.timer);
-    if (btn) { btn.disabled = true; btn.classList.add('animate-pulse'); }
-    while (Online.busy) await new Promise(r => setTimeout(r, 200));
-    await sync();
-    if (btn) { btn.disabled = false; btn.classList.remove('animate-pulse'); }
-    if (Online.status === 'ok') showToast('Tersimpan ke Firebase: ' + rackId());
-    else showToast('Gagal menyimpan. Cek koneksi dan Rules Firestore.', 'error');
-  };
-
-  // Tanda centang dari penonton (rak yang sedang aktif)
-  window.onlineCheckHtml = item => Online.active && Online.checks[fbKey(item.barcode)]
-    ? '<div class="text-emerald-600 text-[10px] font-semibold mt-1"><i class="fa-solid fa-circle-check"></i> Dicek</div>' : '';
-  window.onlineAfterSave = () => { if (Online.active) schedule(1200); };
-  window.onlineBeforeClear = () => { if (Online.active) { Online.clearIntent = true; schedule(1500); } };
-
-  function schedule(ms) { clearTimeout(Online.timer); Online.timer = setTimeout(sync, ms); }
-
-  function watchChecks(f) {
-    if (Online.unsub) Online.unsub();
-    Online.unsub = f.fs.onSnapshot(colRef(f, Online.room, Online.rack, 'cards'), snap => {
-      const c = {}; snap.forEach(d => { if (d.data().checked) c[d.id] = 1; });
-      if (JSON.stringify(c) !== JSON.stringify(Online.checks)) { Online.checks = c; if (typeof renderTable === 'function') renderTable(); }
-    }, e => console.warn(e));
+  function listHash() {
+    let h = 5381;
+    const s = stockList.map(i => [i.barcode, i.qty, i.name, i.note].join('~')).join('|');
+    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return String(h);
   }
 
-  async function sync() {
-    if (!Online.active) return;
-    if (Online.busy) { Online.dirty = true; return; }
-    Online.busy = true; Online.dirty = false; setStatus('syncing');
+  // Tombol Simpan: rak baru bernomor urut, lalu tawaran hapus data (2x konfirmasi seperti ekspor card)
+  window.onlineSaveNow = async function () {
+    if (Online.busy) return;
+    if (!stockList.length) { showToast('Belum ada data untuk disimpan', 'error'); return; }
+    const h = listHash();
+    let last = null; try { last = JSON.parse(LS.get('stockLastSave') || 'null'); } catch (e) {}
+    if (last && last.h === h && last.r === ROOM && !confirm(`Data ini sudah tersimpan sebagai rak ${last.no}. Simpan lagi sebagai rak baru?`)) return;
+    ensureRoom();
+    const btn = $('btnSaveFb');
+    Online.busy = true; setStatus('syncing');
+    if (btn) { btn.disabled = true; btn.classList.add('animate-pulse'); }
     try {
-      const f = await sdk(), room = Online.room, rak = rackId();
-      if (Online.rack !== rak) { Online.rack = rak; Online.lastSynced = {}; Online.checks = {}; watchChecks(f); }
-      const intent = Online.clearIntent; Online.clearIntent = false;
-      const prev = Online.lastSynced, cur = {}, ops = [];
+      const f = await sdk(), room = Online.room;
+      const snap = await f.fs.getDocs(colRef(f, room));
+      let no = 0; snap.forEach(d => { if (/^\d+$/.test(d.id)) no = Math.max(no, +d.id); });
+      no++;
+      const rak = String(no), ops = [];
+      let order = 0;
       for (const it of stockList) {
-        const key = fbKey(it.barcode), im = it.image || '';
-        const sig = [it.name, it.qty, it.note, it.timestamp, im.length, im.slice(-24)].join('|');
-        cur[key] = sig;
-        if (prev[key] === sig) continue;
-        if (!Online.order[key]) Online.order[key] = ++Online.orderSeq;
-        ops.push(['set', key, {
+        ops.push([fbKey(it.barcode), {
           barcode: it.barcode, name: it.name, qty: Number(it.qty) || 0, note: it.note || '-',
-          timestamp: it.timestamp || '', thumb: await thumbFor(im), order: Online.order[key]
+          timestamp: it.timestamp || '', thumb: await thumbFor(it.image || ''), order: ++order
         }]);
       }
-      // Hapus card online hanya saat barang dihapus satu per satu; "Hapus semua" setelah ekspor menjaga riwayat rak.
-      if (!intent) for (const key in prev) if (!(key in cur)) ops.push(['del', key]);
-      for (let i = 0; i < ops.length; i += 400) {
+      for (let i = 0; i < ops.length; i += 50) {
         const b = f.fs.writeBatch(f.db);
-        ops.slice(i, i + 400).forEach(([t, key, data]) => {
-          const r = docRef(f, room, rak, 'cards', key);
-          if (t === 'set') b.set(r, data, { merge: true }); else b.delete(r);
-        });
+        ops.slice(i, i + 50).forEach(([k, d]) => b.set(docRef(f, room, rak, 'cards', k), d));
         await b.commit();
       }
-      if (!intent && (stockList.length || Object.keys(prev).length)) {
-        await f.fs.setDoc(docRef(f, room, rak), {
-          name: rak, count: stockList.length,
-          totalQty: stockList.reduce((a, it) => a + (Number(it.qty) || 0), 0),
-          updatedAt: f.fs.serverTimestamp()
-        }, { merge: true });
-      }
-      Online.lastSynced = cur; setStatus('ok');
+      await f.fs.setDoc(docRef(f, room, rak), {
+        no, name: 'Rak ' + no, count: stockList.length,
+        totalQty: stockList.reduce((a, it) => a + (Number(it.qty) || 0), 0),
+        updatedAt: f.fs.serverTimestamp()
+      });
+      LS.set('stockLastSave', JSON.stringify({ h, no, r: ROOM }));
+      if (typeof markExported === 'function') markExported(); // agar nama rak naik 1 setelah data dihapus, seperti setelah ekspor card
+      setStatus('ok'); showToast('Tersimpan sebagai rak ' + no);
+      window.clearSrc = 'fb'; window.clearRackNo = no;
+      offerClearAfterShare();
     } catch (e) {
-      console.error('Simpan online gagal:', e); setStatus('error');
+      console.error('Simpan gagal:', e); setStatus('error');
+      showToast('Gagal menyimpan. Cek koneksi dan Rules Firestore.', 'error');
     } finally {
-      Online.busy = false; if (Online.dirty) schedule(300);
+      Online.busy = false;
+      if (btn) { btn.disabled = false; btn.classList.remove('animate-pulse'); }
     }
-  }
+  };
 
   // ======================================================================
-  // SISI PENONTON (link riwayat): daftar rak -> klik rak -> card
+  // SISI PENONTON: daftar rak -> buka rak -> tampilan card (sama dengan Ekspor Card)
   // ======================================================================
-  const msgBox = t => `<div class="text-center text-sm text-slate-500 py-16">${t}</div>`;
-  function live(state) {
-    const m = { ok: ['Realtime', 'bg-emerald-300'], wait: ['Menyambung', 'bg-amber-300'], error: ['Gagal terhubung', 'bg-rose-300'] }[state];
-    const d = $('vDot'); d.className = d.className.replace(/bg-(amber|emerald|rose)-\d+/g, '') + ' ' + m[1];
-    $('vLive').textContent = m[0];
-  }
+  const CV_ROOT = '#cv{min-height:100vh;min-height:100dvh;background:#e8ecfb;color:#1e293b;font-family:Manrope,Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:16px}';
+  const CV_FLAT = `
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.phone{width:100%;max-width:420px;align-self:stretch;display:flex;flex-direction:column;background:#fff;border-radius:36px;padding:18px 0 22px;box-shadow:0 30px 60px -24px rgba(70,80,160,.4);overflow:hidden}
+.back{margin:0 16px 12px;font-size:13px;font-weight:700;color:#4b57d4;text-decoration:none}
+.search{margin:0 16px;height:44px;display:flex;align-items:center;gap:8px;border:1px solid #e2e5ee;border-radius:999px;padding:0 16px}
+.search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:14px;color:#0f172a}
+.search svg{flex:none;color:#0f172a}
+h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;word-break:break-word}
+.views{margin:0 16px;display:flex;align-items:center;gap:6px;font-size:13px;color:#64748b}
+.views .cnt{margin-left:auto;font-weight:600;color:#4b57d4}
+.track{flex:1;min-height:360px;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:22px 19% 26px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.track::-webkit-scrollbar{display:none}
+.slide{position:relative;flex:0 0 100%;display:flex;flex-direction:column;border-radius:26px;overflow:hidden;scroll-snap-align:center;background:#fff;transform:scale(.9);opacity:.65;transition:transform .3s,opacity .3s;cursor:pointer}
+.slide.on{transform:none;opacity:1;box-shadow:0 18px 36px -14px rgba(30,41,90,.55);cursor:default}
+.top{position:relative;flex:1;min-height:0;background:#e2e8f0}
+.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.nophoto{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.55);background:linear-gradient(160deg,#4b57d4 0%,#8b5cf6 60%,#ec4899 100%)}
+.no{position:absolute;top:12px;left:12px;font-size:11px;font-weight:700;color:#fff;background:rgba(15,23,42,.45);backdrop-filter:blur(6px);padding:3px 9px;border-radius:999px}
+.ckb{position:absolute;top:42px;left:12px;font-size:11px;font-weight:700;color:#fff;background:#22c55e;padding:3px 9px;border-radius:999px}
+.qty{position:absolute;top:12px;right:12px;min-width:72px;text-align:center;color:#4b57d4;background:#fff;padding:6px 14px 8px;border-radius:20px;box-shadow:0 6px 16px -6px rgba(15,23,42,.5)}
+.qty small{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;color:#64748b}
+.qty b{display:block;font-size:44px;line-height:1.05;font-weight:800}
+.qty b.s2{font-size:34px}
+.qty b.s3{font-size:26px}
+.cap{position:absolute;left:0;right:0;bottom:0;padding:44px 14px 14px;background:linear-gradient(to top,rgba(15,23,42,.88),transparent);color:#fff}
+.nm{font-size:16px;font-weight:700;line-height:1.25;word-break:break-word}
+.bcbox{flex:none;background:#fff;padding:10px 12px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.bcbox svg{display:block;width:100%;max-height:96px}
+.bcbox.two svg{max-height:74px}
+.err{font-size:12px;color:#e11d48}
+.big{padding:8px 0 4px}
+.big svg{width:100%;height:auto;display:block;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 16px;min-height:28px}
+.chip{max-width:100%;font-size:11px;padding:4px 12px;border:1px solid #dfe3ee;border-radius:999px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.act{background:#4b57d4;border-color:#4b57d4;color:#fff;font-weight:800;font-size:17px;padding:5px 18px}
+.none{display:none;text-align:center;color:#94a3b8;font-size:14px;padding:60px 16px}
+.bar{margin:20px auto 0;width:84%;height:56px;border-radius:999px;background:#4b57d4;display:flex;align-items:center;justify-content:space-around;box-shadow:0 12px 24px -10px rgba(75,87,212,.7)}
+.bar button{border:0;background:transparent;color:#fff;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.bar button.main{background:#fff;color:#4b57d4}
+.bar button.on{background:#22c55e;color:#fff}
+.bar button:active{transform:scale(.92)}
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.55);display:none;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.panel{width:100%;max-width:420px;background:#fff;border-radius:28px 28px 0 0;padding:22px 20px 28px}
+.panel h2{margin:0 0 14px;font-size:18px;word-break:break-word}
+.row{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid #eef0f6;font-size:13px}
+.row span:first-child{color:#94a3b8;flex:none}
+.row span:last-child{text-align:right;font-weight:600;word-break:break-word}
+.row span.stk{font-size:30px;font-weight:800;color:#4b57d4;line-height:1.1}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:#1e293b;color:#fff;font-size:13px;padding:10px 16px;border-radius:12px;transition:.25s;pointer-events:none;z-index:60}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.rlist{display:flex;flex-direction:column;gap:12px;padding:20px 16px 8px}
+.rk{display:flex;align-items:center;gap:14px;padding:14px;border-radius:24px;text-decoration:none;color:#fff;background:linear-gradient(160deg,#4b57d4 0%,#8b5cf6 60%,#ec4899 100%);box-shadow:0 14px 28px -14px rgba(30,41,90,.55)}
+.rn{flex:none;min-width:58px;height:58px;padding:0 8px;border-radius:18px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800}
+.ri{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ri b{font-size:17px}
+.ri span{font-size:13px;opacity:.92}
+.ri small{font-size:11px;opacity:.7}`;
+  const CV_MEDIA = '@media (max-width:479px){#cv{padding:8px}#cv .phone{border-radius:30px}}@media (min-width:480px){#cv{padding:32px 16px}}';
+  const cvCss = () => CV_ROOT + CV_FLAT.replace(/([^{}]+)\{/g, (m, s) => s.split(',').map(x => '#cv ' + x.trim()).join(',') + '{') + CV_MEDIA;
+
+  const ICON_BOX = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>';
+  const ICON_SEARCH = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+  const ICON_PHOTO = '<svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>';
   const fmtTime = ts => { try { return ts.toDate().toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
 
+  function shell(inner) {
+    document.title = 'Riwayat Stok';
+    const v = $('viewerApp'); v.className = '';
+    v.innerHTML = `<style>${cvCss()}</style><div id="cv"><div class="phone">${inner}</div><div class="sheet" id="csheet"><div class="panel" id="cpanel"></div></div><div class="toast" id="ctoast"></div></div>`;
+  }
+  const setLive = (state) => { const e = $('ccnt'); if (e) e.textContent = { ok: 'Realtime', wait: 'Menyambung…', error: 'Gagal terhubung' }[state]; };
+  function toast(m) { const t = $('ctoast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.k); toast.k = setTimeout(() => t.classList.remove('on'), 1800); }
+
+  // Semua rak: ?room=rak_  |  Rak nomor N: ?room=rak_N
+  const rackHref = (room, id) => room === ROOM ? '?room=' + ROOM + encodeURIComponent(id) : '?room=' + encodeURIComponent(room) + '&rak=' + encodeURIComponent(id);
+  const allHref = room => '?room=' + encodeURIComponent(room);
+
   async function startViewer() {
-    const room = params.get('room'), rak = params.get('rak');
+    let room = params.get('room'), rak = params.get('rak');
+    const m = /^rak_(\d+)$/.exec(room);
+    if (m) { room = ROOM; rak = String(+m[1]); }
     const st = document.createElement('style');
-    st.textContent = 'body>*:not(#viewerApp):not(#toast):not(script){display:none!important}';
+    st.textContent = 'body>*:not(#viewerApp):not(script){display:none!important}';
     document.head.appendChild(st);
-    $('viewerApp').classList.remove('hidden');
-    live('wait');
-    if (!/^[A-Za-z0-9_-]{8,}$/.test(room)) { $('vBody').innerHTML = msgBox('Link tidak valid.'); live('error'); return; }
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(room)) { shell('<h1>Link tidak valid</h1>'); return; }
     try {
       const f = await sdk();
       if (rak) showRak(f, room, rak); else showRaks(f, room);
-    } catch (e) { console.error(e); live('error'); $('vBody').innerHTML = msgBox('Gagal memuat Firebase.'); }
+    } catch (e) { console.error(e); shell('<h1>Gagal memuat Firebase</h1>'); }
   }
 
   function showRaks(f, room) {
-    $('vTitle').textContent = 'Riwayat Stok';
-    const q = f.fs.query(colRef(f, room), f.fs.orderBy('updatedAt', 'desc'));
-    f.fs.onSnapshot(q, snap => {
-      live('ok');
+    shell(`<h1>Riwayat Stok</h1><div class="views">${ICON_BOX}<span id="csub">Memuat…</span><span class="cnt" id="ccnt"></span></div><div class="rlist" id="rlist"></div>`);
+    setLive('wait');
+    f.fs.onSnapshot(f.fs.query(colRef(f, room), f.fs.orderBy('no', 'desc')), snap => {
+      setLive('ok');
       const rows = []; snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
-      $('vSub').textContent = rows.length + ' rak';
-      $('vBody').innerHTML = rows.length ? '<div class="grid gap-2.5 sm:grid-cols-2">' + rows.map(r => `
-        <a href="?room=${encodeURIComponent(room)}&rak=${encodeURIComponent(r.id)}" class="block bg-white rounded-2xl border border-slate-200 hover:border-sky-300 hover:shadow p-4 transition">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center"><i class="fa-solid fa-warehouse"></i></div>
-            <div class="min-w-0 flex-1">
-              <div class="font-bold text-slate-800 truncate">${esc(r.name || r.id)}</div>
-              <div class="text-[11px] text-slate-500">${Number(r.count) || 0} jenis &middot; total ${Number(r.totalQty) || 0} unit</div>
-              <div class="text-[10px] text-slate-400"><i class="fa-regular fa-clock"></i> ${esc(fmtTime(r.updatedAt))}</div>
-            </div>
-            <i class="fa-solid fa-chevron-right text-slate-300"></i>
-          </div>
-        </a>`).join('') + '</div>' : msgBox('Belum ada rak yang tersimpan.');
-    }, e => { console.error(e); live('error'); $('vBody').innerHTML = msgBox('Tidak bisa membaca data. Cek Rules Firestore.'); });
+      $('csub').textContent = rows.length + ' rak';
+      $('rlist').innerHTML = rows.length ? rows.map(r => `
+        <a class="rk" href="${rackHref(room, r.id)}">
+          <span class="rn">${esc(r.no ?? r.id)}</span>
+          <div class="ri"><b>Rak ${esc(r.no ?? r.id)}</b><span>${Number(r.count) || 0} item &middot; total stok ${Number(r.totalQty) || 0}</span><small>${esc(fmtTime(r.updatedAt))}</small></div>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+        </a>`).join('') : '<div class="none" style="display:block">Belum ada rak yang tersimpan.</div>';
+    }, e => { console.error(e); setLive('error'); $('csub').textContent = 'Cek Rules Firestore'; });
   }
 
   function showRak(f, room, rak) {
-    const back = $('vBack'); back.classList.remove('hidden'); back.href = '?room=' + encodeURIComponent(room);
-    $('vTitle').textContent = rak;
-    const body = $('vBody'); let checked = {};
-    body.addEventListener('click', e => {
-      const b = e.target.closest('[data-key]'); if (!b) return;
-      const key = b.dataset.key;
-      f.fs.updateDoc(docRef(f, room, rak, 'cards', key), { checked: !checked[key] }).catch(() => showToast('Gagal mengubah centang', 'error'));
-    });
-    f.fs.onSnapshot(colRef(f, room, rak, 'cards'), snap => {
-      live('ok');
-      const cards = []; checked = {};
-      snap.forEach(d => { const c = { id: d.id, ...d.data() }; if (c.checked) checked[d.id] = true; cards.push(c); });
-      cards.sort((a, b) => (a.order || 0) - (b.order || 0));
-      $('vSub').textContent = cards.length + ' item \u00b7 ' + Object.keys(checked).length + ' dicek';
-      body.innerHTML = cards.length ? '<div class="flex flex-col gap-2.5">' + cards.map(c => `
-        <div class="rounded-2xl border p-3 flex gap-3 shadow-sm ${c.checked ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-white'}">
-          ${SAFE_IMG.test(c.thumb || '') ? `<img src="${c.thumb}" alt="" class="w-16 h-16 object-cover rounded-lg border border-slate-200 shrink-0">` : ''}
-          <div class="min-w-0 flex-1">
-            <div class="font-semibold text-slate-800 leading-tight">${esc(c.name)}</div>
-            <div class="text-[11px] text-slate-400 font-mono">ID: ${esc(c.barcode)}</div>
-            <div class="text-[11px] text-slate-600">${esc(c.note || '-')}</div>
-            <div class="text-[10px] text-slate-400"><i class="fa-regular fa-clock"></i> ${esc(c.timestamp)}</div>
-            <svg class="vbc mt-1 max-w-[150px] h-auto" data-code="${esc(c.barcode)}"></svg>
-          </div>
-          <div class="flex flex-col items-end justify-between shrink-0">
-            <span class="px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-full font-bold text-xs border border-indigo-100">${Number(c.qty) || 0}</span>
-            <button data-key="${esc(c.id)}" class="w-9 h-9 rounded-full flex items-center justify-center border ${c.checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-slate-300 text-slate-300'}" title="Centang"><i class="fa-solid fa-check"></i></button>
-          </div>
-        </div>`).join('') + '</div>' : msgBox('Rak ini belum punya card.');
-      body.querySelectorAll('svg.vbc').forEach(svg => {
-        try { JsBarcode(svg, svg.dataset.code, { format: 'CODE128', lineColor: '#0f172a', width: 1.4, height: 40, displayValue: true, fontSize: 10, margin: 4 }); }
-        catch (e) { svg.remove(); }
+    shell(`<a class="back" href="${allHref(room)}">&lsaquo; Semua rak</a>
+      <label class="search"><input id="cq" type="text" placeholder="Cari nama / barcode...">${ICON_SEARCH}</label>
+      <h1>Rak ${esc(rak)}</h1>
+      <div class="views">${ICON_BOX}<span id="csub">Memuat…</span><span class="cnt" id="ccnt"></span></div>
+      <div class="track" id="ctrack"></div>
+      <div class="none" id="cnone">Tidak ada barang yang cocok dengan pencarian.</div>
+      <div class="chips" id="cchips"></div>
+      <div class="bar">
+        <button id="bFlip" title="Barcode besar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5v14M8 5v14M12 5v14M16 5v14M20 5v14"/><path d="M6 5v14M14 5v14" stroke-width="1"/></svg></button>
+        <button id="bCk" title="Centang"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg></button>
+        <button id="bDl" class="main" title="Unduh foto"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
+        <button id="bMore" title="Detail"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+      </div>`);
+    setLive('wait');
+    const tr = $('ctrack'), q = $('cq'), sheet = $('csheet'), panel = $('cpanel');
+    let D = [], slides = [], cur = null, curId = null, raf = 0;
+    const shown = () => slides.filter(s => s.style.display !== 'none');
+    const chip = (txt, act) => { const c = document.createElement('span'); c.className = 'chip' + (act ? ' act' : ''); c.textContent = txt; return c; };
+
+    function setActive(s) {
+      slides.forEach(x => x.classList.remove('on'));
+      const box = $('cchips'); box.innerHTML = ''; cur = s;
+      $('bCk').classList.remove('on');
+      if (!s) { curId = null; return; }
+      s.classList.add('on');
+      const d = D[+s.dataset.i]; curId = d.id;
+      $('bCk').classList.toggle('on', !!d.ck);
+      box.appendChild(chip('Stok ' + d.q, true));
+      if (d.t) box.appendChild(chip(d.t));
+      box.appendChild(chip('ID ' + d.b));
+      if (d.w) box.appendChild(chip(d.w));
+    }
+    function updateCount() {
+      const v = shown(), i = cur ? v.indexOf(cur) + 1 : 0, ck = D.filter(d => d.ck).length;
+      $('csub').textContent = `${D.length} item \u00b7 total stok ${D.reduce((a, d) => a + d.q, 0)}` + (ck ? ` \u00b7 ${ck} dicek` : '');
+      setLive('ok'); $('ccnt').textContent = v.length ? i + ' / ' + v.length : '';
+    }
+    function nearest() {
+      const r = tr.getBoundingClientRect(), mid = r.left + r.width / 2; let best = null, bd = 1e9;
+      shown().forEach(s => { const b = s.getBoundingClientRect(), dd = Math.abs(b.left + b.width / 2 - mid); if (dd < bd) { bd = dd; best = s; } });
+      if (best !== cur) { setActive(best); updateCount(); }
+    }
+    function applyFilter() {
+      const v = q.value.toLowerCase().trim(); let n = 0, first = null;
+      slides.forEach(s => { const d = D[+s.dataset.i], ok = (d.n + ' ' + d.b + ' ' + d.t).toLowerCase().indexOf(v) > -1; s.style.display = ok ? '' : 'none'; if (ok) { n++; if (!first) first = s; } });
+      $('cnone').style.display = n ? 'none' : 'block'; tr.style.display = n ? '' : 'none';
+      return first;
+    }
+    function slideHtml(d, i) {
+      let bc = '';
+      const bcv = barcodeVariants(d.b);
+      try {
+        bc = bcv.map(v => {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          JsBarcode(svg, v, { format: 'CODE128', lineColor: '#0f172a', width: 2, height: 70, displayValue: true, fontSize: 14, margin: 6 });
+          const w = parseFloat(svg.getAttribute('width')) || 200, h = parseFloat(svg.getAttribute('height')) || 100;
+          if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+          svg.setAttribute('width', '100%'); svg.removeAttribute('height'); svg.setAttribute('style', 'width:100%;height:auto');
+          return svg.outerHTML;
+        }).join('');
+      } catch (e) { bc = '<span class="err">Barcode tidak didukung</span>'; }
+      const face = SAFE_IMG.test(d.th) ? `<img class="ph" src="${d.th}" alt="">` : `<div class="nophoto">${ICON_PHOTO}</div>`;
+      const L = String(d.q).length;
+      return `<div class="slide" data-i="${i}"><div class="top">${face}<span class="no">${String(i + 1).padStart(2, '0')}</span>${d.ck ? '<span class="ckb">&#10003; Dicek</span>' : ''}
+        <span class="qty"><small>STOK</small><b class="${L >= 5 ? 's3' : L === 4 ? 's2' : ''}">${d.q}</b></span>
+        <div class="cap"><div class="nm">${esc(d.n)}</div></div></div>
+        <div class="bcbox${bcv.length > 1 ? ' two' : ''}">${bc}</div></div>`;
+    }
+    function render(cards) {
+      D = cards.map(c => ({ id: c.id, n: String(c.name || ''), b: String(c.barcode ?? ''), q: Number(c.qty) || 0, t: c.note && c.note !== '-' ? String(c.note) : '', w: String(c.timestamp || ''), th: c.thumb || '', ck: !!c.checked }));
+      tr.innerHTML = D.map(slideHtml).join('');
+      slides = [].slice.call(tr.children);
+      slides.forEach(s => s.addEventListener('click', () => { if (s !== cur) s.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }));
+      const first = applyFilter();
+      const keep = slides.find(s => D[+s.dataset.i].id === curId && s.style.display !== 'none');
+      if (keep) keep.scrollIntoView({ inline: 'center', block: 'nearest' });
+      setActive(keep || first); updateCount();
+    }
+    tr.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(nearest); });
+    q.addEventListener('input', () => { const first = applyFilter(); tr.scrollLeft = 0; setActive(first); updateCount(); });
+    const go = n => { const v = shown(), i = v.indexOf(cur) + n; if (i >= 0 && i < v.length) v[i].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); };
+    const closeSheet = () => sheet.classList.remove('on');
+    document.addEventListener('keydown', e => { if (e.target === q) return; if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'Escape') closeSheet(); });
+    sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
+
+    $('bFlip').onclick = () => {
+      if (!cur) return; const d = D[+cur.dataset.i]; panel.innerHTML = '';
+      const h = document.createElement('h2'); h.textContent = d.n; panel.appendChild(h);
+      const w = document.createElement('div'); w.className = 'big';
+      cur.querySelectorAll('.bcbox svg').forEach(sv => w.appendChild(sv.cloneNode(true))); panel.appendChild(w);
+      const c = document.createElement('div'); c.className = 'row';
+      const a = document.createElement('span'); a.textContent = 'Stok';
+      const b = document.createElement('span'); b.className = 'stk'; b.textContent = String(d.q);
+      c.appendChild(a); c.appendChild(b); panel.appendChild(c); sheet.classList.add('on');
+    };
+    $('bCk').onclick = () => {
+      if (!cur) return; const d = D[+cur.dataset.i];
+      f.fs.updateDoc(docRef(f, room, rak, 'cards', d.id), { checked: !d.ck }).catch(() => toast('Gagal mengubah centang'));
+    };
+    $('bDl').onclick = () => {
+      if (!cur) return; const img = cur.querySelector('img.ph');
+      if (!img) { toast('Barang ini tidak punya foto'); return; }
+      const d = D[+cur.dataset.i], a = document.createElement('a');
+      a.href = img.src; a.download = (d.n.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40) || 'foto') + '.jpg';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); toast('Foto diunduh');
+    };
+    $('bMore').onclick = () => {
+      if (!cur) return; const d = D[+cur.dataset.i]; panel.innerHTML = '';
+      const h = document.createElement('h2'); h.textContent = d.n; panel.appendChild(h);
+      [['Barcode', d.b], ['Stok', String(d.q)], ['Catatan', d.t || '-'], ['Waktu', d.w || '-']].forEach(r => {
+        const row = document.createElement('div'); row.className = 'row';
+        const a = document.createElement('span'); a.textContent = r[0];
+        const b = document.createElement('span'); b.textContent = r[1]; if (r[0] === 'Stok') b.className = 'stk';
+        row.appendChild(a); row.appendChild(b); panel.appendChild(row);
       });
-    }, e => { console.error(e); live('error'); body.innerHTML = msgBox('Tidak bisa membaca data. Cek Rules Firestore.'); });
+      sheet.classList.add('on');
+    };
+
+    f.fs.onSnapshot(colRef(f, room, rak, 'cards'), snap => {
+      const cards = []; snap.forEach(d => cards.push({ id: d.id, ...d.data() }));
+      cards.sort((a, b) => (a.order || 0) - (b.order || 0));
+      render(cards);
+    }, e => { console.error(e); setLive('error'); $('csub').textContent = 'Cek Rules Firestore'; });
   }
 
   // ---------- Mulai ----------
-  if (window.IS_VIEWER) { ready(startViewer); }
+  if (window.IS_VIEWER) ready(startViewer);
   else ready(() => {
-    setStatus(Online.active ? 'syncing' : 'off'); refreshUI();
+    setStatus(Online.room ? 'idle' : 'off'); refreshUI();
     $('onlineHostUrl').addEventListener('input', e => { Online.hostUrl = e.target.value.trim(); LS.set('stockHostUrl', Online.hostUrl); refreshUI(); });
-    $('customFileNameInput').addEventListener('change', () => { if (Online.active) schedule(500); });
-    if (Online.active) schedule(800);
   });
 })();
 </script>
