@@ -292,6 +292,7 @@ window.Splash = (function () {
         <!-- Box Frame Reader Kamera -->
         <div class="bg-slate-900 rounded-xl overflow-hidden relative min-h-[200px] flex items-center justify-center border border-slate-800">
           <div id="reader" class="w-full min-h-[200px]"></div>
+          <button id="torchBtn" onclick="toggleTorch()" title="Senter" aria-pressed="false" class="hidden absolute top-2 right-2 z-20 w-10 h-10 rounded-full bg-slate-800/80 text-white border border-white/20 flex items-center justify-center shadow"><i class="fa-solid fa-bolt"></i></button>
           
           <div id="scannerOverlay" class="absolute inset-0 bg-slate-900/90 flex flex-col items-center justify-center p-4 text-center z-10">
             <i class="fa-solid fa-qrcode text-3xl text-indigo-400 mb-2"></i>
@@ -956,6 +957,7 @@ window.Splash = (function () {
         isScannerRunning = true;
         try { await html5QrcodeScanner.applyVideoConstraints({ width: { ideal: 1280 }, height: { ideal: 720 }, advanced: [{ focusMode: 'continuous' }] }); } catch (e) { console.warn("Constraint resolusi/fokus tidak didukung:", e); }
         setBadge("Kamera Aktif", "bg-emerald-100 text-emerald-700");
+        torchReset(); startAssist();
         overlay.classList.add('hidden'); stopBtn.classList.remove('hidden');
         getCamerasList();
       } catch (err) {
@@ -985,6 +987,7 @@ window.Splash = (function () {
         try { await html5QrcodeScanner.stop(); } catch (e) { console.warn("Error stopping scanner:", e); }
       }
       isScannerRunning = false;
+      stopAssist(); torchReset();
       setBadge("Kamera Nonaktif", "bg-amber-100 text-amber-700");
       document.getElementById('scannerOverlay').classList.remove('hidden');
       document.getElementById('stopScanBtn').classList.add('hidden');
@@ -1003,6 +1006,77 @@ window.Splash = (function () {
       document.getElementById('cameraDiagnosticMessage').innerHTML = `<strong>Error Detail:</strong> ${escapeHtml(errText)}${solution}`;
     }
     function hideDiagnostic() { document.getElementById('cameraDiagnosticBox').classList.add('hidden'); }
+
+
+    // ===== Senter + bantuan baca barcode berwarna =====
+    // Bantuan: frame kamera diubah ke kanal tergelap (min R,G,B) + auto-kontras, sehingga batang biru/merah/hijau
+    // terbaca hitam pekat. Frame dicoba normal dan diputar 90° (barcode berdiri). Berjalan berdampingan dengan scanner utama.
+    let torchOn = false, assistTimer = null, assistTick = 0, assistCanvas = null, bdetector = null, bdBroken = false, fileReader = null;
+    const BD_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'];
+    function videoTrack() { const v = document.querySelector('#reader video'); return v && v.srcObject && v.srcObject.getVideoTracks()[0]; }
+    function updateTorchBtn() {
+      const b = document.getElementById('torchBtn'); if (!b) return;
+      b.classList.toggle('hidden', !isScannerRunning);
+      b.classList.toggle('bg-amber-400', torchOn); b.classList.toggle('text-slate-900', torchOn);
+      b.classList.toggle('bg-slate-800/80', !torchOn); b.classList.toggle('text-white', !torchOn);
+      b.setAttribute('aria-pressed', String(torchOn));
+    }
+    function torchReset() { torchOn = false; updateTorchBtn(); }
+    async function toggleTorch() {
+      if (!isScannerRunning || !html5QrcodeScanner) return;
+      const next = !torchOn; let ok = false;
+      try { const f = html5QrcodeScanner.getRunningTrackCameraCapabilities().torchFeature(); if (f.isSupported()) { await f.apply(next); ok = true; } } catch (e) {}
+      if (!ok) { try { const t = videoTrack(); if (t && t.getCapabilities && t.getCapabilities().torch) { await t.applyConstraints({ advanced: [{ torch: next }] }); ok = true; } } catch (e) {} }
+      if (!ok) { showToast('Senter tidak didukung di kamera/browser ini', 'error'); return; }
+      torchOn = next; updateTorchBtn(); showToast(next ? 'Senter menyala' : 'Senter mati', 'success');
+    }
+    function startAssist() { stopAssist(); assistTimer = setTimeout(assistLoop, 700); }
+    function stopAssist() { clearTimeout(assistTimer); assistTimer = null; }
+    async function assistLoop() {
+      assistTimer = null;
+      if (!isScannerRunning) return;
+      if (!isScanBusy && scanMode !== 'device' && !document.hidden) { try { await assistOnce(); } catch (e) { console.warn('Bantuan scan:', e); } }
+      if (isScannerRunning) assistTimer = setTimeout(assistLoop, 220);
+    }
+    async function assistOnce() {
+      const v = document.querySelector('#reader video');
+      if (!v || v.readyState < 2 || v.paused || !v.videoWidth) return;
+      const sc = Math.min(1, 900 / Math.max(v.videoWidth, v.videoHeight));
+      const w = Math.round(v.videoWidth * sc), h = Math.round(v.videoHeight * sc);
+      const rot = (assistTick++ % 2) === 1;
+      const cv = assistCanvas || (assistCanvas = document.createElement('canvas'));
+      cv.width = rot ? h : w; cv.height = rot ? w : h;
+      const ctx = cv.getContext('2d', { willReadFrequently: true });
+      ctx.save(); if (rot) { ctx.translate(h, 0); ctx.rotate(Math.PI / 2); } ctx.drawImage(v, 0, 0, w, h); ctx.restore();
+      const img = ctx.getImageData(0, 0, cv.width, cv.height), d = img.data, n = d.length / 4, hist = new Uint32Array(256);
+      for (let i = 0; i < d.length; i += 4) { const m = Math.min(d[i], d[i + 1], d[i + 2]); d[i] = m; hist[m]++; }
+      let acc = 0, lo = 0, hi = 255;
+      for (let k = 0; k < 256; k++) { acc += hist[k]; if (acc >= n * 0.03) { lo = k; break; } }
+      acc = 0; for (let k = 255; k >= 0; k--) { acc += hist[k]; if (acc >= n * 0.03) { hi = k; break; } }
+      const span = Math.max(40, hi - lo);
+      for (let i = 0; i < d.length; i += 4) { let g = (d[i] - lo) * 255 / span; g = g < 0 ? 0 : g > 255 ? 255 : g; d[i] = d[i + 1] = d[i + 2] = g; }
+      ctx.putImageData(img, 0, 0);
+      const text = await decodeCanvas(cv);
+      if (text) onScanSuccess(text);
+    }
+    async function decodeCanvas(cv) {
+      if (!bdBroken && 'BarcodeDetector' in window) {
+        try {
+          if (!bdetector) bdetector = new BarcodeDetector({ formats: BD_FORMATS });
+          const r = await bdetector.detect(cv);
+          return r && r.length ? r[0].rawValue : '';
+        } catch (e) { bdBroken = true; bdetector = null; }
+      }
+      if (typeof Html5Qrcode === 'undefined') return '';
+      if (!fileReader) {
+        const el = document.createElement('div'); el.id = 'assistReader'; el.style.display = 'none'; document.body.appendChild(el);
+        fileReader = new Html5Qrcode('assistReader', { verbose: false, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E, Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.QR_CODE] });
+      }
+      const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.92));
+      if (!blob) return '';
+      try { const r = await fileReader.scanFileV2(new File([blob], 'frame.jpg', { type: 'image/jpeg' }), false); return r.decodedText || ''; }
+      catch (e) { return ''; }
+    }
 
     // ===== Input Suara =====
     function initSpeechRecognition() {
