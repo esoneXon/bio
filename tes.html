@@ -2056,7 +2056,7 @@ setActive(slides[0]||null);
 h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;word-break:break-word}
 .views{margin:0 16px;display:flex;align-items:center;gap:6px;font-size:13px;color:#64748b}
 .views .cnt{margin-left:auto;font-weight:600;color:#4b57d4}
-.track{flex:1;min-height:360px;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:22px 19% 26px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.track{flex:1;min-height:500px;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:22px 19% 26px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .track::-webkit-scrollbar{display:none}
 .slide{position:relative;flex:0 0 100%;display:flex;flex-direction:column;border-radius:26px;overflow:hidden;scroll-snap-align:center;background:#fff;transform:scale(.9);opacity:.65;transition:transform .3s,opacity .3s;cursor:pointer}
 .slide.on{transform:none;opacity:1;box-shadow:0 18px 36px -14px rgba(30,41,90,.55);cursor:default}
@@ -2075,6 +2075,8 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
 .bcbox{flex:none;background:#fff;padding:10px 12px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .bcbox svg{display:block;width:100%;max-height:96px}
 .bcbox.two svg{max-height:74px}
+.bcstok svg{max-height:64px}
+.bl{display:block;font-size:10px;font-weight:800;letter-spacing:.12em;color:#94a3b8;align-self:flex-start}
 .err{font-size:12px;color:#e11d48}
 .big{padding:8px 0 4px}
 .big svg{width:100%;height:auto;display:block;margin-bottom:10px}
@@ -2239,25 +2241,27 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
       $('cnone').style.display = n ? 'none' : 'block'; tr.style.display = n ? '' : 'none';
       return first;
     }
+    function mkBc(v, ht) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      JsBarcode(svg, v, { format: 'CODE128', lineColor: '#0f172a', width: 2, height: ht, displayValue: true, fontSize: 14, margin: 6 });
+      const w = parseFloat(svg.getAttribute('width')) || 200, h = parseFloat(svg.getAttribute('height')) || 100;
+      if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      svg.setAttribute('width', '100%'); svg.removeAttribute('height'); svg.setAttribute('style', 'width:100%;height:auto');
+      return svg.outerHTML;
+    }
     function slideHtml(d, i) {
-      let bc = '';
+      let bc = '', sbc = '';
       const bcv = barcodeVariants(d.b);
-      try {
-        bc = bcv.map(v => {
-          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-          JsBarcode(svg, v, { format: 'CODE128', lineColor: '#0f172a', width: 2, height: 70, displayValue: true, fontSize: 14, margin: 6 });
-          const w = parseFloat(svg.getAttribute('width')) || 200, h = parseFloat(svg.getAttribute('height')) || 100;
-          if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-          svg.setAttribute('width', '100%'); svg.removeAttribute('height'); svg.setAttribute('style', 'width:100%;height:auto');
-          return svg.outerHTML;
-        }).join('');
-      } catch (e) { bc = '<span class="err">Barcode tidak didukung</span>'; }
+      try { bc = bcv.map(v => mkBc(v, 70)).join(''); } catch (e) { bc = '<span class="err">Barcode tidak didukung</span>'; }
+      try { sbc = mkBc(String(d.q), 50); } catch (e) { sbc = '<span class="err">Barcode tidak didukung</span>'; }
       const face = SAFE_IMG.test(d.th) ? `<img class="ph" src="${d.th}" alt="">` : `<div class="nophoto">${ICON_PHOTO}</div>`;
       const L = String(d.q).length;
-      return `<div class="slide" data-i="${i}"><div class="top">${face}<span class="no">${String(i + 1).padStart(2, '0')}</span>${d.ck ? '<span class="ckb">&#10003; Dicek</span>' : ''}
+      return `<div class="slide" data-i="${i}">
+        <div class="bcbox bctop${bcv.length > 1 ? ' two' : ''}"><small class="bl">BARCODE BARANG</small>${bc}</div>
+        <div class="top">${face}<span class="no">${String(i + 1).padStart(2, '0')}</span>${d.ck ? '<span class="ckb">&#10003; Dicek</span>' : ''}
         <span class="qty"><small>STOK</small><b class="${L >= 5 ? 's3' : L === 4 ? 's2' : ''}">${d.q}</b></span>
         <div class="cap"><div class="nm">${esc(d.n)}</div></div></div>
-        <div class="bcbox${bcv.length > 1 ? ' two' : ''}">${bc}</div></div>`;
+        <div class="bcbox bcstok"><small class="bl">BARCODE STOK</small>${sbc}</div></div>`;
     }
     function render(cards) {
       D = cards.map(c => ({ id: c.id, n: String(c.name || ''), b: String(c.barcode ?? ''), q: Number(c.qty) || 0, t: c.note && c.note !== '-' ? String(c.note) : '', w: String(c.timestamp || ''), th: c.thumb || '', ck: !!c.checked }));
@@ -2280,7 +2284,7 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
       if (!cur) return; const d = D[+cur.dataset.i]; panel.innerHTML = '';
       const h = document.createElement('h2'); h.textContent = d.n; panel.appendChild(h);
       const w = document.createElement('div'); w.className = 'big';
-      cur.querySelectorAll('.bcbox svg').forEach(sv => w.appendChild(sv.cloneNode(true))); panel.appendChild(w);
+      cur.querySelectorAll('.bcbox').forEach(bx => { const l = bx.querySelector('.bl'); if (l) { const t = document.createElement('div'); t.className = 'bl'; t.textContent = l.textContent; w.appendChild(t); } bx.querySelectorAll('svg').forEach(sv => w.appendChild(sv.cloneNode(true))); }); panel.appendChild(w);
       const c = document.createElement('div'); c.className = 'row';
       const a = document.createElement('span'); a.textContent = 'Stok';
       const b = document.createElement('span'); b.className = 'stk'; b.textContent = String(d.q);
