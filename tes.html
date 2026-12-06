@@ -366,6 +366,13 @@ window.Splash = (function () {
           <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
         </label>
       </div>
+      <div class="flex items-center justify-between gap-3">
+        <div><p class="text-xs font-semibold text-slate-700">Mode auto (potret otomatis)</p><p class="text-[11px] text-slate-400">Jika hidup: barcode terbaca, 1,5 detik lalu memotret sendiri, stok langsung 1 (tanpa input)</p></div>
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input type="checkbox" id="switchAutoShot" onchange="setFlowSetting('autoShot', this.checked)" class="sr-only peer">
+          <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+        </label>
+      </div>
         </div>
       </div>
 
@@ -595,13 +602,20 @@ window.Splash = (function () {
       <div class="pointer-events-auto bg-slate-900/90 text-white rounded-2xl px-4 py-3 text-xs shadow-xl backdrop-blur">
         <div class="font-bold mb-0.5"><i class="fa-solid fa-circle-check text-emerald-400"></i> Barcode terbaca</div>
         <div id="photoBarcodeText" class="font-mono text-indigo-300 mb-2"></div>
-        <div>Arahkan kamera ke produk, lalu tekan tombol kamera.</div>
-        <div class="flex gap-4 mt-2">
-          <button onclick="skipProductPhoto()" class="underline text-amber-300">Lewati foto</button>
-          <button onclick="cancelScanFlow()" class="underline text-slate-300">Batal</button>
+        <div id="photoManual">
+          <div>Arahkan kamera ke produk, lalu tekan tombol kamera.</div>
+          <div class="flex gap-4 mt-2">
+            <button onclick="skipProductPhoto()" class="underline text-amber-300">Lewati foto</button>
+            <button onclick="cancelScanFlow()" class="underline text-slate-300">Batal</button>
+          </div>
+        </div>
+        <div id="photoAuto" class="hidden">
+          <div>Memotret otomatis dalam <b id="autoCount" class="text-amber-300">1.5</b> dtk&hellip; tahan produk di depan kamera.</div>
+          <div class="h-1 bg-slate-700 rounded-full mt-2 overflow-hidden"><div id="autoBar" class="h-full bg-amber-400" style="width:0%"></div></div>
+          <button onclick="cancelScanFlow()" class="underline text-slate-300 mt-2">Batal</button>
         </div>
       </div>
-      <button onclick="takeProductPhoto()" title="Ambil foto produk" class="pointer-events-auto w-16 h-16 shrink-0 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-2xl shadow-2xl ring-4 ring-white flex items-center justify-center">
+      <button id="photoFab" onclick="takeProductPhoto()" title="Ambil foto produk" class="pointer-events-auto w-16 h-16 shrink-0 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-2xl shadow-2xl ring-4 ring-white flex items-center justify-center">
         <i class="fa-solid fa-camera"></i>
       </button>
     </div>
@@ -948,7 +962,7 @@ window.Splash = (function () {
       currentScannedBarcode = normalizeBarcode(decodedText);
       currentScannedImage = '';
       if (stockList.some(i => i.barcode === currentScannedBarcode)) {
-        if (!settings.askDup) { quickAddDuplicate(); return; }
+        if (!settings.askDup || settings.autoShot) { quickAddDuplicate(); return; } // mode auto: barang lama langsung +1
         // Barcode sudah pernah di-scan: tidak perlu foto lagi, cukup beri tahu lewat suara lalu lanjut isi stok
         playSfx('scanDup');
         showToast("Barang telah di scan", "success");
@@ -958,6 +972,40 @@ window.Splash = (function () {
       playSfx('scan');
       document.getElementById('photoBarcodeText').innerText = decodedText;
       document.getElementById('photoBar').classList.remove('hidden');
+      if (settings.autoShot) startAutoShot(); else setPhotoMode(false);
+    }
+
+    // ===== Mode auto: hitung mundur 1,5 dtk -> potret sendiri -> simpan dengan stok 1 =====
+    let autoTimer = null, autoTick = null;
+    function setPhotoMode(auto) {
+      document.getElementById('photoManual').classList.toggle('hidden', auto);
+      document.getElementById('photoAuto').classList.toggle('hidden', !auto);
+      document.getElementById('photoFab').classList.toggle('hidden', auto);
+    }
+    function cancelAutoShot() { clearInterval(autoTick); clearTimeout(autoTimer); autoTick = autoTimer = null; }
+    function startAutoShot() {
+      setPhotoMode(true);
+      cancelAutoShot();
+      const total = 1500, t0 = Date.now(), cnt = document.getElementById('autoCount'), bar = document.getElementById('autoBar');
+      bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth;
+      bar.style.transition = 'width 1.5s linear'; bar.style.width = '100%';
+      const upd = () => { cnt.textContent = (Math.max(0, total - (Date.now() - t0)) / 1000).toFixed(1); };
+      upd(); autoTick = setInterval(upd, 100);
+      autoTimer = setTimeout(autoShotNow, total);
+    }
+    function autoShotNow() {
+      cancelAutoShot();
+      if (!isScanBusy) return; // sudah dibatalkan
+      const code = currentScannedBarcode;
+      const img = captureScanFrame();
+      if (!img) showToast('Gagal memotret, disimpan tanpa foto', 'error');
+      document.getElementById('photoBar').classList.add('hidden');
+      playSfx('scan');
+      upsertItem(code, code, 1, '-', img || '');
+      saveAndRefresh();
+      showToast('Tersimpan: ' + code + ' \u00b7 stok 1', 'success');
+      // scanner dilanjutkan setelah suara selesai; barcode yang sama diabaikan sebentar agar tidak terhitung ganda
+      speakText('Stok 1', () => { dupCooldown = { code, until: Date.now() + 1500 }; resumeScanner(); });
     }
 
     function takeProductPhoto() {
@@ -1228,15 +1276,15 @@ window.Splash = (function () {
 
     // ===== Pengaturan alur input (switch) =====
     function loadSettings() {
-      try { const s = JSON.parse(localStorage.getItem('stockSettings')) || {}; return { askName: s.askName !== false, askNote: s.askNote !== false, askDup: s.askDup !== false }; }
-      catch (e) { return { askName: true, askNote: true, askDup: true }; }
+      try { const s = JSON.parse(localStorage.getItem('stockSettings')) || {}; return { askName: s.askName !== false, askNote: s.askNote !== false, askDup: s.askDup !== false, autoShot: s.autoShot === true }; }
+      catch (e) { return { askName: true, askNote: true, askDup: true, autoShot: false }; }
     }
     const settings = loadSettings();
 
     function setFlowSetting(key, val) {
       settings[key] = val;
       try { localStorage.setItem('stockSettings', JSON.stringify(settings)); } catch (e) {}
-      showToast(({ askName: 'Input nama ', askNote: 'Catatan tambahan ', askDup: 'Input stok barang yang sudah discan ' }[key] || key + ' ') + (val ? 'diaktifkan' : 'dilewati'), "success");
+      showToast(({ askName: 'Input nama ', askNote: 'Catatan tambahan ', askDup: 'Input stok barang yang sudah discan ', autoShot: 'Mode auto ' }[key] || key + ' ') + (val ? 'diaktifkan' : (key === 'autoShot' ? 'dimatikan' : 'dilewati')), "success");
     }
 
     // Tinggi kartu ekspor dipakai kamera agar tidak saling menimpa
@@ -1252,6 +1300,7 @@ window.Splash = (function () {
       document.getElementById('switchAskName').checked = settings.askName;
       document.getElementById('switchAskNote').checked = settings.askNote;
       document.getElementById('switchAskDup').checked = settings.askDup;
+      document.getElementById('switchAutoShot').checked = settings.autoShot;
     });
 
     function openQtyStep() {
@@ -1350,6 +1399,7 @@ window.Splash = (function () {
     }
 
     function cancelScanFlow() {
+      cancelAutoShot();
       stopVoiceListening();
       ['modalStep1', 'modalStep2', 'modalStep3', 'photoBar'].forEach(id => document.getElementById(id).classList.add('hidden'));
       resumeScanner();
