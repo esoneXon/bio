@@ -2719,6 +2719,10 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
 .track::-webkit-scrollbar{display:none}
 .slide{position:relative;flex:0 0 100%;display:flex;flex-direction:column;border-radius:26px;overflow:hidden;scroll-snap-align:center;background:#fff;transform:scale(.9);opacity:.65;transition:transform .3s,opacity .3s;cursor:pointer}
 .slide.on{transform:none;opacity:1;box-shadow:0 18px 36px -14px rgba(30,41,90,.55);cursor:default}
+.slide.ay{box-shadow:0 0 0 3px #fcd34d}
+.slide.ck{box-shadow:0 0 0 3px #22c55e}
+.slide.on.ay{box-shadow:0 0 0 3px #fcd34d,0 18px 36px -14px rgba(30,41,90,.55)}
+.slide.on.ck{box-shadow:0 0 0 3px #22c55e,0 18px 36px -14px rgba(30,41,90,.55)}
 .top{position:relative;flex:1;min-height:0;background:#e2e8f0}
 .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .nophoto{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.55);background:linear-gradient(160deg,#4b57d4 0%,#8b5cf6 60%,#ec4899 100%)}
@@ -2899,6 +2903,7 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
   const ICON_OK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>';
   const ICON_NO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8"/></svg>';
 
+  const rkRank = r => r.checked ? (Number(r.adjCount) > 0 ? 1 : 2) : 0; // 0 belum dicek, 1 dicek+catatan kuning, 2 dicek hijau
   function showRaks(f, room) {
     shell(`<h1>Riwayat Stok</h1><div class="views">${ICON_BOX}<span id="csub">Memuat…</span><span class="cnt" id="ccnt"></span></div><div class="rlist" id="rlist"></div>`);
     setLive('wait');
@@ -2954,6 +2959,7 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
     f.fs.onSnapshot(f.fs.query(colRef(f, room), f.fs.orderBy('no', 'desc')), snap => {
       setLive('ok');
       rows = []; snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
+      rows.sort((a, b) => rkRank(a) - rkRank(b)); // urutan nomor tetap dipertahankan di tiap kelompok
       draw();
     }, e => { console.error(e); setLive('error'); $('csub').textContent = 'Cek Rules Firestore'; });
   }
@@ -2975,7 +2981,7 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
       </div>`);
     setLive('wait');
     const tr = $('ctrack'), q = $('cq'), sheet = $('csheet'), panel = $('cpanel');
-    let D = [], slides = [], cur = null, curId = null, raf = 0;
+    let D = [], slides = [], cur = null, curId = null, raf = 0, stay = null;
     const shown = () => slides.filter(s => s.style.display !== 'none');
     const chip = (txt, act) => { const c = document.createElement('span'); c.className = 'chip' + (act ? ' act' : ''); c.textContent = txt; return c; };
 
@@ -3026,9 +3032,9 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
       try { sbc = mkBc(String(d.q), 50); } catch (e) { sbc = '<span class="err">Barcode tidak didukung</span>'; }
       const face = SAFE_IMG.test(d.th) ? `<img class="ph" src="${d.th}" alt="">` : `<div class="nophoto">${ICON_PHOTO}</div>`;
       const L = String(d.q).length;
-      return `<div class="slide" data-i="${i}">
+      return `<div class="slide${d.ck ? ' ck' : ''}${d.adj ? ' ay' : ''}" data-i="${i}">
         <div class="bcbox bctop${bcv.length > 1 ? ' two' : ''}"><small class="bl">BARCODE BARANG</small>${bc}</div>
-        <div class="top">${face}<span class="no">${String(i + 1).padStart(2, '0')}</span>${d.ck ? '<span class="ckb">&#10003; Dicek</span>' : ''}
+        <div class="top">${face}<span class="no">${String(d.s || i + 1).padStart(2, '0')}</span>${d.ck ? '<span class="ckb">&#10003; Dicek</span>' : ''}
         <span class="qty${d.adj ? ' adj' : ''}"><small>STOK</small><b class="${L >= 5 ? 's3' : L === 4 ? 's2' : ''}">${d.q}</b></span>
         <div class="cap"><div class="nm">${esc(d.n)}</div></div></div>
         <div class="bcbox bcstok"><small class="bl">BARCODE STOK</small>
@@ -3036,12 +3042,13 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
           ${d.adj ? `<div class="adjn">Catatan: ${adjTxt(d.adj)} (stok awal ${d.base} &rarr; ${d.q})</div>` : ''}</div></div>`;
     }
     function render(cards) {
-      D = cards.map(c => ({ id: c.id, n: String(c.name || ''), b: String(c.barcode ?? ''), q: Number(c.qty) || 0, t: c.note && c.note !== '-' ? String(c.note) : '', w: String(c.timestamp || ''), th: c.thumb || '', ck: !!c.checked, base: c.base != null ? Number(c.base) : null, adj: c.base != null ? (Number(c.qty) || 0) - Number(c.base) : 0 }));
+      D = cards.map(c => ({ id: c.id, n: String(c.name || ''), b: String(c.barcode ?? ''), q: Number(c.qty) || 0, t: c.note && c.note !== '-' ? String(c.note) : '', w: String(c.timestamp || ''), th: c.thumb || '', s: c.seq || 0, ck: !!c.checked, base: c.base != null ? Number(c.base) : null, adj: c.base != null ? (Number(c.qty) || 0) - Number(c.base) : 0 }));
       tr.innerHTML = D.map(slideHtml).join('');
       slides = [].slice.call(tr.children);
       slides.forEach(s => s.addEventListener('click', () => { if (s !== cur) s.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }));
       const first = applyFilter();
-      const keep = slides.find(s => D[+s.dataset.i].id === curId && s.style.display !== 'none');
+      let keep = slides.find(s => D[+s.dataset.i].id === curId && s.style.display !== 'none');
+      if (stay != null) { const v = shown(); if (v.length) keep = v[Math.min(stay, v.length - 1)]; stay = null; } // setelah dicek/diubah, tetap di posisi yang sama (barang berikutnya)
       if (keep) keep.scrollIntoView({ inline: 'center', block: 'nearest' });
       setActive(keep || first); updateCount();
     }
@@ -3064,7 +3071,8 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
     };
     $('bCk').onclick = () => {
       if (!cur) return; const d = D[+cur.dataset.i];
-      f.fs.updateDoc(docRef(f, room, rak, 'cards', d.id), { checked: !d.ck }).catch(() => toast('Gagal mengubah centang'));
+      stay = shown().indexOf(cur);
+      f.fs.updateDoc(docRef(f, room, rak, 'cards', d.id), { checked: !d.ck }).catch(() => { stay = null; toast('Gagal mengubah centang'); });
     };
     $('bDl').onclick = () => {
       if (!cur) return; const img = cur.querySelector('img.ph');
@@ -3105,11 +3113,12 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
           tx.update(cr, { qty: nq, base, adjAt: f.fs.serverTimestamp() });
           tx.update(rr, { totalQty: (Number(r.totalQty) || 0) + delta, adjCount: Math.max(0, (Number(r.adjCount) || 0) + ((newAdj !== 0 ? 1 : 0) - (oldAdj !== 0 ? 1 : 0))) });
         });
-      } catch (e) { console.error(e); toast('Gagal mengubah stok'); }
+      } catch (e) { console.error(e); stay = null; toast('Gagal mengubah stok'); }
     }
     tr.addEventListener('click', e => {
       const b = e.target.closest('[data-adj]'); if (!b) return;
       const s = b.closest('.slide'); if (!s || s !== cur) return;       // hanya kartu yang sedang aktif
+      stay = shown().indexOf(cur);
       adjust(D[+s.dataset.i], +b.dataset.adj);
     });
     $('cadj').onclick = () => {
@@ -3137,6 +3146,9 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
     f.fs.onSnapshot(colRef(f, room, rak, 'cards'), snap => {
       const cards = []; snap.forEach(d => cards.push({ id: d.id, ...d.data() }));
       cards.sort((a, b) => (a.order || 0) - (b.order || 0));
+      cards.forEach((c, i) => { c.seq = i + 1; });   // nomor tetap sesuai urutan awal
+      const rank = c => c.checked ? (c.base != null && Number(c.qty) !== Number(c.base) ? 1 : 2) : 0;
+      cards.sort((a, b) => rank(a) - rank(b));
       render(cards);
     }, e => { console.error(e); setLive('error'); $('csub').textContent = 'Cek Rules Firestore'; });
   }
