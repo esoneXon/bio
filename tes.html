@@ -75,39 +75,209 @@
 <style>#reader.mirrored video { transform: scaleX(-1); }</style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
-<!-- Splash screen: animasi dinosaurus Chrome -->
+<!-- Splash screen: 5 orang mengantuk (4 cowok, 1 cewek): scan, hitung, solasi kardus, 2 admin -->
 <style>
-  #splash{position:fixed;inset:0;z-index:105;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;color:#535353;background:#f7f7f7;transition:opacity .35s,visibility .35s}
+  #splash{position:fixed;inset:0;z-index:105;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;color:#475569;background:#f4f6fb;transition:opacity .35s,visibility .35s}
   #splash.hide{opacity:0;visibility:hidden;pointer-events:none}
-  #dinoScene{position:relative;width:300px;max-width:92vw;height:165px;overflow:hidden;margin-bottom:6px}
-  #dino{position:absolute;left:30px;bottom:23px;width:60px;height:63px;animation:dinoJump 1.8s infinite}
-  #dino svg{display:block}
-  #dino .dla{animation:legA .24s steps(1) infinite}
-  #dino .dlb{animation:legB .24s steps(1) infinite}
-  #cactus{position:absolute;left:300px;bottom:23px;animation:dinoCactus 1.8s linear infinite}
-  #dground{position:absolute;left:0;right:0;bottom:0;height:24px;border-top:2px solid #535353;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='170' height='16'><g fill='%23535353'><rect x='10' y='2' width='14' height='2'/><rect x='70' y='9' width='6' height='2'/><rect x='118' y='5' width='22' height='2'/><rect x='150' y='12' width='4' height='2'/></g></svg>") 0 0/170px 16px repeat-x;animation:dinoGround .9s linear infinite}
-  .dcloud{position:absolute;left:300px;height:12px;border-radius:12px;background:#d9d9d9;animation:dinoCloud 8s linear infinite}
-  .dcloud::before{content:"";position:absolute;left:30%;top:-7px;width:36%;height:14px;border-radius:12px;background:#d9d9d9}
-  #splashTitle{font:700 22px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;color:#535353}
-  #splashSub{font-size:13px;color:#8a8a8a}
-  @keyframes dinoJump{0%,56%{transform:translateY(0);animation-timing-function:cubic-bezier(.2,.75,.4,1)}73%{transform:translateY(-66px);animation-timing-function:cubic-bezier(.6,0,.8,.25)}90%,100%{transform:translateY(0)}}
-  @keyframes dinoCactus{to{transform:translateX(-345px)}}
-  @keyframes dinoGround{to{background-position-x:-170px}}
-  @keyframes dinoCloud{to{transform:translateX(-380px)}}
-  @keyframes legA{0%{visibility:visible}50%{visibility:hidden}}
-  @keyframes legB{0%{visibility:hidden}50%{visibility:visible}}
+  #packScene{width:340px;max-width:94vw;margin-bottom:6px}
+  #packScene svg{display:block;width:100%;height:auto;overflow:visible}
+  #splashClock{font:700 30px/1.1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;color:#334155;font-variant-numeric:tabular-nums}
+  #splashDate{font-size:12px;color:#8a94a6;margin-top:-4px;margin-bottom:10px}
+  #splashTitle{font:700 22px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;color:#475569}
+  #splashSub{font-size:13px;color:#8a94a6}
+  .pk-nod{animation:pkNod 5.6s ease-in-out infinite;transform-origin:0 0}
+  .pk-eyes{animation:pkBlink 4.4s ease-in-out infinite;transform-origin:0 0}
+  .pk-arm{transform-origin:0 0}
+  .pk-scan{animation:pkScan 1.2s ease-in-out infinite}
+  .pk-rest{animation:pkRest 3.2s ease-in-out infinite}
+  .pk-press{animation:pkPress 1s ease-in-out infinite}
+  .pk-type{animation:pkType .34s ease-in-out infinite}
+  .pk-yawn{animation:pkYawn 5.6s ease-in-out infinite;transform-origin:0 0}
+  .pk-zz{font:700 9px ui-monospace,Menlo,Consolas,monospace;fill:#7c8aa5;opacity:0;animation:pkZz 3.2s ease-in infinite}
+  .pk-zz.small{font-size:6.5px}
+  .pk-box{animation:pkMove 8s linear infinite}
+  .pk-open{animation:pkOpen 8s linear infinite}
+  .pk-tape{animation:pkTape 8s linear infinite}
+  .pk-belt{animation:pkBelt .9s linear infinite}
+  .pk-laser{animation:pkLaser .45s steps(1) infinite}
+  .pk-num{font:700 10px ui-monospace,Menlo,Consolas,monospace;fill:#047857;opacity:0;animation:pkNum 1.8s ease-out infinite}
+  @keyframes pkNod{0%,100%{transform:rotate(-1deg)}28%{transform:rotate(4deg)}48%{transform:rotate(16deg)}56%{transform:rotate(-4deg)}70%{transform:rotate(3deg)}}
+  @keyframes pkBlink{0%,34%,100%{transform:scaleY(1)}42%,52%{transform:scaleY(.1)}60%{transform:scaleY(1)}}
+  @keyframes pkScan{0%,100%{transform:rotate(calc(var(--s) * -24deg))}50%{transform:rotate(calc(var(--s) * -32deg))}}
+  @keyframes pkRest{0%,100%{transform:rotate(calc(var(--s) * 3deg))}50%{transform:rotate(calc(var(--s) * 7deg))}}
+  @keyframes pkPress{0%,100%{transform:rotate(calc(var(--s) * -16deg))}50%{transform:rotate(calc(var(--s) * 6deg))}}
+  @keyframes pkType{0%,100%{transform:rotate(calc(var(--s) * -7deg))}50%{transform:rotate(calc(var(--s) * -1deg))}}
+  @keyframes pkYawn{0%,55%,100%{transform:scale(.35,.2)}66%,78%{transform:scale(1,1.5)}88%{transform:scale(.35,.2)}}
+  @keyframes pkZz{0%{opacity:0;transform:translate(0,0) scale(.7)}20%{opacity:1}100%{opacity:0;transform:translate(7px,-12px) scale(1.25)}}
+  @keyframes pkMove{0%{transform:translate(-30px,108px);opacity:0}3%{opacity:1}88%{transform:translate(176px,108px);opacity:1}94%,100%{transform:translate(190px,108px);opacity:0}}
+  @keyframes pkOpen{0%,72%{opacity:1}76%,100%{opacity:0}}
+  @keyframes pkTape{0%,76%{opacity:0}82%,100%{opacity:1}}
+  @keyframes pkBelt{to{stroke-dashoffset:-14}}
+  @keyframes pkLaser{0%{opacity:1}50%{opacity:.25}}
+  @keyframes pkNum{0%{opacity:0;transform:translateY(5px)}8%,30%{opacity:1;transform:translateY(0)}38%,100%{opacity:0;transform:translateY(-4px)}}
+  @media (prefers-reduced-motion:reduce){.pk-box,.pk-open,.pk-tape{animation-duration:30s}}
 </style>
 <div id="splash" class="no-print" role="status">
-  <div id="dinoScene" aria-hidden="true">
-    <i class="dcloud" style="top:16px;width:46px"></i>
-    <i class="dcloud" style="top:52px;width:34px;animation-duration:11s;animation-delay:-5s"></i>
-    <div id="dino"><svg viewBox="0 0 20 21" width="60" height="63" shape-rendering="crispEdges" fill="#535353"><path d="M10 0h10v1h-10zM10 1h10v1h-10zM10 2h2v1h-2zM13 2h7v1h-7zM10 3h10v1h-10zM10 4h10v1h-10zM10 5h5v1h-5zM10 6h8v1h-8zM0 7h1v1h-1zM9 7h5v1h-5zM0 8h1v1h-1zM8 8h6v1h-6zM0 9h2v1h-2zM7 9h7v1h-7zM16 9h1v1h-1zM0 10h3v1h-3zM6 10h8v1h-8zM16 10h2v1h-2zM0 11h4v1h-4zM5 11h11v1h-11zM17 11h1v1h-1zM1 12h15v1h-15zM2 13h14v1h-14zM3 14h12v1h-12zM4 15h10v1h-10zM5 16h8v1h-8zM6 17h3v1h-3zM11 17h3v1h-3zM6 18h3v1h-3zM11 18h3v1h-3z"/><path class="dla" transform="translate(0 19)" d="M6 0h4v1h-4zM6 1h4v1h-4z"/><path class="dlb" transform="translate(0 19)" d="M11 0h4v1h-4zM11 1h4v1h-4z"/></svg></div>
-    <svg id="cactus" viewBox="0 0 11 13" width="33" height="39" shape-rendering="crispEdges" fill="#535353"><path d="M4 0h3v1h-3zM4 1h3v1h-3zM1 2h2v1h-2zM4 2h3v1h-3zM1 3h2v1h-2zM4 3h3v1h-3zM8 3h2v1h-2zM1 4h2v1h-2zM4 4h3v1h-3zM8 4h2v1h-2zM1 5h2v1h-2zM4 5h3v1h-3zM8 5h2v1h-2zM1 6h9v1h-9zM4 7h3v1h-3zM4 8h3v1h-3zM4 9h3v1h-3zM4 10h3v1h-3zM4 11h3v1h-3zM4 12h3v1h-3z"/></svg>
-    <div id="dground"></div>
+  <div id="splashClock" aria-label="Jam WIB">--:--:-- WIB</div>
+  <div id="splashDate"></div>
+  <div id="packScene" aria-hidden="true">
+    <svg viewBox="0 14 320 162" xmlns="http://www.w3.org/2000/svg">
+      
+<g transform="translate(32,0)">
+  <rect x="-13" y="62" width="26" height="56" rx="9" fill="#4b57d4"/>
+  <rect x="-4" y="58" width="8" height="8" rx="3" fill="#f2c9a0"/>
+  
+  <g transform="translate(0,60)"><g class="pk-nod" style="animation-duration:5.6s;animation-delay:0.0s">
+    
+    <circle cx="0" cy="-14" r="12" fill="#f2c9a0"/>
+    <path d="M-12.4 -15 Q-13 -29 0 -28.5 Q13 -29 12.4 -15 Q8 -21 0 -20.5 Q-8 -21 -12.4 -15z" fill="#2b2118"/>
+    <path d="M-9.2 -17.6 L-2.8 -19" stroke="#2b2118" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M2.8 -19 L9.2 -17.6" stroke="#2b2118" stroke-width="1.3" stroke-linecap="round"/>
+    <g transform="translate(0,-14)"><g class="pk-eyes" style="animation-delay:-0.7s"><g transform="translate(-5.5,0)"><ellipse rx="3" ry="1.5" fill="#fff"/><circle cy=".3" r="1.15" fill="#2a1d16"/><path d="M-3.4 -.2 Q0 -2.6 3.4 -.2" fill="none" stroke="#4a3426" stroke-width="1.4" stroke-linecap="round"/></g><g transform="translate(5.5,0)"><ellipse rx="3" ry="1.5" fill="#fff"/><circle cy=".3" r="1.15" fill="#2a1d16"/><path d="M-3.4 -.2 Q0 -2.6 3.4 -.2" fill="none" stroke="#4a3426" stroke-width="1.4" stroke-linecap="round"/></g></g></g>
+    
+    <path d="M-8.2 -11.6 Q-5.5 -10.2 -2.8 -11.6" fill="none" stroke="#a97c7c" stroke-width=".8" stroke-linecap="round"/>
+    <path d="M2.8 -11.6 Q5.5 -10.2 8.2 -11.6" fill="none" stroke="#a97c7c" stroke-width=".8" stroke-linecap="round"/>
+    <path d="M-2.6 -6.8 Q0 -5.8 2.6 -6.8" fill="none" stroke="#7a4a3a" stroke-width="1" stroke-linecap="round"/>
+  </g></g>
+  <g transform="translate(15,33)"><text class="pk-zz" style="animation-delay:0.0s">z</text></g><g transform="translate(20,25)"><text class="pk-zz small" style="animation-delay:-1.2s">z</text></g>
+</g>
+<g transform="translate(96,0)">
+  <rect x="-13" y="62" width="26" height="56" rx="9" fill="#10b981"/>
+  <rect x="-4" y="58" width="8" height="8" rx="3" fill="#d9a273"/>
+  
+  <g transform="translate(0,60)"><g class="pk-nod" style="animation-duration:4.8s;animation-delay:-1.7s">
+    
+    <circle cx="0" cy="-14" r="12" fill="#d9a273"/>
+    <path d="M-12.4 -15 Q-13 -29 0 -28.5 Q13 -29 12.4 -15 Q8 -21 0 -20.5 Q-8 -21 -12.4 -15z" fill="#111111"/>
+    <path d="M-9.2 -17.6 L-2.8 -19" stroke="#111111" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M2.8 -19 L9.2 -17.6" stroke="#111111" stroke-width="1.3" stroke-linecap="round"/>
+    <g transform="translate(0,-14)"><g class="pk-eyes" style="animation-delay:-2.4s"><g transform="translate(-5.5,0)"><ellipse rx="3" ry="1.5" fill="#fff"/><circle cy=".3" r="1.15" fill="#2a1d16"/><path d="M-3.4 -.2 Q0 -2.6 3.4 -.2" fill="none" stroke="#4a3426" stroke-width="1.4" stroke-linecap="round"/></g><g transform="translate(5.5,0)"><ellipse rx="3" ry="1.5" fill="#fff"/><circle cy=".3" r="1.15" fill="#2a1d16"/><path d="M-3.4 -.2 Q0 -2.6 3.4 -.2" fill="none" stroke="#4a3426" stroke-width="1.4" stroke-linecap="round"/></g></g></g>
+    
+    <path d="M-8.2 -11.6 Q-5.5 -10.2 -2.8 -11.6" fill="none" stroke="#a97c7c" stroke-width=".8" stroke-linecap="round"/>
+    <path d="M2.8 -11.6 Q5.5 -10.2 8.2 -11.6" fill="none" stroke="#a97c7c" stroke-width=".8" stroke-linecap="round"/>
+    <g transform="translate(0,-7)"><ellipse class="pk-yawn" rx="2.6" ry="2.2" fill="#7a2e2e" style="animation-delay:-2.7s"/></g>
+  </g></g>
+  
+</g>
+<g transform="translate(160,0)">
+  <rect x="-13" y="62" width="26" height="56" rx="9" fill="#f59e0b"/>
+  <rect x="-4" y="58" width="8" height="8" rx="3" fill="#c68a5c"/>
+  
+  <g transform="translate(0,60)"><g class="pk-nod" style="animation-duration:6.2s;animation-delay:-3.1s">
+    
+    <circle cx="0" cy="-14" r="12" fill="#c68a5c"/>
+    <path d="M-12.4 -15 Q-13 -29 0 -28.5 Q13 -29 12.4 -15 Q8 -21 0 -20.5 Q-8 -21 -12.4 -15z" fill="#1c1410"/>
+    <path d="M-9.2 -17.6 L-2.8 -19" stroke="#1c1410" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M2.8 -19 L9.2 -17.6" stroke="#1c1410" stroke-width="1.3" stroke-linecap="round"/>
+    <g transform="translate(0,-14)"><g class="pk-eyes" style="animation-delay:-3.8s"><g transform="translate(-5.5,0)"><ellipse rx="3" ry="1.5" fill="#fff"/><circle cy=".3" r="1.15" fill="#2a1d16"/><path d="M-3.4 -.2 Q0 -2.6 3.4 -.2" fill="none" stroke="#4a3426" stroke-width="1.4" stroke-linecap="round"/></g><g transform="translate(5.5,0)"><ellipse rx="3" ry="1.5" fill="#fff"/><circle cy=".3" r="1.15" fill="#2a1d16"/><path d="M-3.4 -.2 Q0 -2.6 3.4 -.2" fill="none" stroke="#4a3426" stroke-width="1.4" stroke-linecap="round"/></g></g></g>
+    
+    <path d="M-8.2 -11.6 Q-5.5 -10.2 -2.8 -11.6" fill="none" stroke="#a97c7c" stroke-width=".8" stroke-linecap="round"/>
+    <path d="M2.8 -11.6 Q5.5 -10.2 8.2 -11.6" fill="none" stroke="#a97c7c" stroke-width=".8" stroke-linecap="round"/>
+    <path d="M-2.6 -6.8 Q0 -5.8 2.6 -6.8" fill="none" stroke="#7a4a3a" stroke-width="1" stroke-linecap="round"/>
+  </g></g>
+  <g transform="translate(15,33)"><text class="pk-zz" style="animation-delay:-3.1s">z</text></g><g transform="translate(20,25)"><text class="pk-zz small" style="animation-delay:-4.3s">z</text></g>
+</g>
+<g transform="translate(224,0)">
+  <rect x="-13" y="62" width="26" height="56" rx="9" fill="#f43f5e"/>
+  <rect x="-4" y="58" width="8" height="8" rx="3" fill="#f5d3b0"/>
+  <g transform="translate(-12,71)"><g class="pk-arm pk-type" style="--s:1;animation-duration:0.34s;animation-delay:0s"><path d="M0 0 L0 33" stroke="#f43f5e" stroke-width="7.5" stroke-linecap="round"/><circle cy="35" r="3.6" fill="#f5d3b0"/></g></g><g transform="translate(12,71)"><g class="pk-arm pk-type" style="--s:-1;animation-duration:0.34s;animation-delay:-0.17s"><path d="M0 0 L0 33" stroke="#f43f5e" stroke-width="7.5" stroke-linecap="round"/><circle cy="35" r="3.6" fill="#f5d3b0"/></g></g>
+  <g transform="translate(0,60)"><g class="pk-nod" style="animation-duration:5.1s;animation-delay:-0.9s">
+    <path d="M-13.8 -15 Q-15.5 0 -9 2.5 L9 2.5 Q15.5 0 13.8 -15 Q13 -30 0 -30 Q-13 -30 -13.8 -15z" fill="#5a3a22"/>
+    <circle cx="0" cy="-14" r="12" fill="#f5d3b0"/>
+    <path d="M-12.4 -15 Q-13 -29 0 -28.5 Q13 -29 12.4 -15 Q9 -22 3 -22.5 Q-4 -20 -12.4 -15z" fill="#5a3a22"/>
+    <path d="M-9.2 -17.6 L-2.8 -19" stroke="#5a3a22" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M2.8 -19 L9.2 -17.6" stroke="#5a3a22" stroke-width="1.3" stroke-linecap="round"/>
+    <g transform="translate(0,-14)"><g class="pk-eyes" style="animation-delay:-1.6s"><g transform="translate(-5.5,0)"><ellipse rx="3" ry="1.5" fill="#fff"/><circle cy=".3" r="1.15" fill="#2a1d16"/><path d="M-3.4 -.2 Q0 -2.6 3.4 -.2" fill="none" stroke="#4a3426" stroke-width="1.4" stroke-linecap="round"/></g><g transform="translate(5.5,0)"><ellipse rx="3" ry="1.5" fill="#fff"/><circle cy=".3" r="1.15" fill="#2a1d16"/><path d="M-3.4 -.2 Q0 -2.6 3.4 -.2" fill="none" stroke="#4a3426" stroke-width="1.4" stroke-linecap="round"/></g></g></g>
+    <path d="M-9 -15.3 l-1.6 -1.2 M9 -15.3 l1.6 -1.2" stroke="#3a2a22" stroke-width=".9" stroke-linecap="round"/>
+    <path d="M-8.2 -11.6 Q-5.5 -10.2 -2.8 -11.6" fill="none" stroke="#a97c7c" stroke-width=".8" stroke-linecap="round"/>
+    <path d="M2.8 -11.6 Q5.5 -10.2 8.2 -11.6" fill="none" stroke="#a97c7c" stroke-width=".8" stroke-linecap="round"/>
+    <path d="M-2.6 -6.8 Q0 -5.6 2.6 -6.8" fill="none" stroke="#c0505f" stroke-width="1.3" stroke-linecap="round"/>
+  </g></g>
+  
+</g>
+<g transform="translate(288,0)">
+  <rect x="-13" y="62" width="26" height="56" rx="9" fill="#0ea5e9"/>
+  <rect x="-4" y="58" width="8" height="8" rx="3" fill="#e0a97d"/>
+  <g transform="translate(-12,71)"><g class="pk-arm pk-type" style="--s:1;animation-duration:0.34s;animation-delay:0s"><path d="M0 0 L0 33" stroke="#0ea5e9" stroke-width="7.5" stroke-linecap="round"/><circle cy="35" r="3.6" fill="#e0a97d"/></g></g><g transform="translate(12,71)"><g class="pk-arm pk-type" style="--s:-1;animation-duration:0.34s;animation-delay:-0.17s"><path d="M0 0 L0 33" stroke="#0ea5e9" stroke-width="7.5" stroke-linecap="round"/><circle cy="35" r="3.6" fill="#e0a97d"/></g></g>
+  <g transform="translate(0,60)"><g class="pk-nod" style="animation-duration:5.9s;animation-delay:-2.4s">
+    
+    <circle cx="0" cy="-14" r="12" fill="#e0a97d"/>
+    <path d="M-12.4 -15 Q-13 -29 0 -28.5 Q13 -29 12.4 -15 Q8 -21 0 -20.5 Q-8 -21 -12.4 -15z" fill="#3b2b20"/>
+    <path d="M-9.2 -17.6 L-2.8 -19" stroke="#3b2b20" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M2.8 -19 L9.2 -17.6" stroke="#3b2b20" stroke-width="1.3" stroke-linecap="round"/>
+    <g transform="translate(0,-14)"><g class="pk-eyes" style="animation-delay:-3.0999999999999996s"><g transform="translate(-5.5,0)"><ellipse rx="3" ry="1.5" fill="#fff"/><circle cy=".3" r="1.15" fill="#2a1d16"/><path d="M-3.4 -.2 Q0 -2.6 3.4 -.2" fill="none" stroke="#4a3426" stroke-width="1.4" stroke-linecap="round"/></g><g transform="translate(5.5,0)"><ellipse rx="3" ry="1.5" fill="#fff"/><circle cy=".3" r="1.15" fill="#2a1d16"/><path d="M-3.4 -.2 Q0 -2.6 3.4 -.2" fill="none" stroke="#4a3426" stroke-width="1.4" stroke-linecap="round"/></g></g></g>
+    <g fill="none" stroke="#334155" stroke-width=".9"><circle cx="-5.5" cy="-14" r="4.3"/><circle cx="5.5" cy="-14" r="4.3"/><path d="M-1.2 -14 H1.2"/></g>
+    <path d="M-8.2 -11.6 Q-5.5 -10.2 -2.8 -11.6" fill="none" stroke="#a97c7c" stroke-width=".8" stroke-linecap="round"/>
+    <path d="M2.8 -11.6 Q5.5 -10.2 8.2 -11.6" fill="none" stroke="#a97c7c" stroke-width=".8" stroke-linecap="round"/>
+    <path d="M-2.6 -6.8 Q0 -5.8 2.6 -6.8" fill="none" stroke="#7a4a3a" stroke-width="1" stroke-linecap="round"/>
+  </g></g>
+  <g transform="translate(15,33)"><text class="pk-zz" style="animation-delay:-2.4s">z</text></g><g transform="translate(20,25)"><text class="pk-zz small" style="animation-delay:-3.5999999999999996s">z</text></g>
+</g>
+      <!-- meja, ban berjalan, meja admin -->
+      <rect x="0" y="108" width="200" height="8" fill="#475569"/>
+      <line class="pk-belt" x1="0" y1="112" x2="200" y2="112" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="7 7"/>
+      <circle cx="201" cy="112" r="4.5" fill="#334155"/>
+      <rect x="204" y="108" width="116" height="8" fill="#8b6b4a"/>
+      <rect x="0" y="116" width="202" height="54" fill="#e2e8f0" stroke="#cbd5e1"/>
+      <rect x="204" y="116" width="116" height="54" fill="#efe4d0" stroke="#d9c8a8"/>
+      <rect x="0" y="170" width="320" height="2" fill="#94a3b8"/>
+      <!-- barang berjalan -->
+      <g class="pk-box" style="animation-delay:0.0s"><g>
+  <rect x="0" y="-16" width="22" height="16" rx="1.5" fill="#d9a766" stroke="#8a5f2e" stroke-width="1.2"/>
+  <g class="pk-open" style="animation-delay:0.0s"><path d="M1 -16 L-4 -22 M21 -16 L26 -22" stroke="#8a5f2e" stroke-width="2" stroke-linecap="round"/><rect x="4" y="-12" width="14" height="6" rx="1" fill="#fff" stroke="#b91c1c" stroke-width=".8"/><path d="M7 -9 H14 M7 -9 l2.2 -2 M7 -9 l2.2 2" stroke="#b91c1c" stroke-width="1" fill="none" stroke-linecap="round"/></g>
+  <rect class="pk-tape" style="animation-delay:0.0s" x="9" y="-16" width="4.5" height="16" fill="#f1e2b8"/>
+</g></g>
+<g class="pk-box" style="animation-delay:-1.6s"><g>
+  <rect x="0" y="-16" width="22" height="16" rx="1.5" fill="#d9a766" stroke="#8a5f2e" stroke-width="1.2"/>
+  <g class="pk-open" style="animation-delay:-1.6s"><path d="M1 -16 L-4 -22 M21 -16 L26 -22" stroke="#8a5f2e" stroke-width="2" stroke-linecap="round"/><rect x="4" y="-12" width="14" height="6" rx="1" fill="#fff" stroke="#b91c1c" stroke-width=".8"/><path d="M7 -9 H14 M7 -9 l2.2 -2 M7 -9 l2.2 2" stroke="#b91c1c" stroke-width="1" fill="none" stroke-linecap="round"/></g>
+  <rect class="pk-tape" style="animation-delay:-1.6s" x="9" y="-16" width="4.5" height="16" fill="#f1e2b8"/>
+</g></g>
+<g class="pk-box" style="animation-delay:-3.2s"><g>
+  <rect x="0" y="-16" width="22" height="16" rx="1.5" fill="#d9a766" stroke="#8a5f2e" stroke-width="1.2"/>
+  <g class="pk-open" style="animation-delay:-3.2s"><path d="M1 -16 L-4 -22 M21 -16 L26 -22" stroke="#8a5f2e" stroke-width="2" stroke-linecap="round"/><rect x="4" y="-12" width="14" height="6" rx="1" fill="#fff" stroke="#b91c1c" stroke-width=".8"/><path d="M7 -9 H14 M7 -9 l2.2 -2 M7 -9 l2.2 2" stroke="#b91c1c" stroke-width="1" fill="none" stroke-linecap="round"/></g>
+  <rect class="pk-tape" style="animation-delay:-3.2s" x="9" y="-16" width="4.5" height="16" fill="#f1e2b8"/>
+</g></g>
+<g class="pk-box" style="animation-delay:-4.800000000000001s"><g>
+  <rect x="0" y="-16" width="22" height="16" rx="1.5" fill="#d9a766" stroke="#8a5f2e" stroke-width="1.2"/>
+  <g class="pk-open" style="animation-delay:-4.800000000000001s"><path d="M1 -16 L-4 -22 M21 -16 L26 -22" stroke="#8a5f2e" stroke-width="2" stroke-linecap="round"/><rect x="4" y="-12" width="14" height="6" rx="1" fill="#fff" stroke="#b91c1c" stroke-width=".8"/><path d="M7 -9 H14 M7 -9 l2.2 -2 M7 -9 l2.2 2" stroke="#b91c1c" stroke-width="1" fill="none" stroke-linecap="round"/></g>
+  <rect class="pk-tape" style="animation-delay:-4.800000000000001s" x="9" y="-16" width="4.5" height="16" fill="#f1e2b8"/>
+</g></g>
+<g class="pk-box" style="animation-delay:-6.4s"><g>
+  <rect x="0" y="-16" width="22" height="16" rx="1.5" fill="#d9a766" stroke="#8a5f2e" stroke-width="1.2"/>
+  <g class="pk-open" style="animation-delay:-6.4s"><path d="M1 -16 L-4 -22 M21 -16 L26 -22" stroke="#8a5f2e" stroke-width="2" stroke-linecap="round"/><rect x="4" y="-12" width="14" height="6" rx="1" fill="#fff" stroke="#b91c1c" stroke-width=".8"/><path d="M7 -9 H14 M7 -9 l2.2 -2 M7 -9 l2.2 2" stroke="#b91c1c" stroke-width="1" fill="none" stroke-linecap="round"/></g>
+  <rect class="pk-tape" style="animation-delay:-6.4s" x="9" y="-16" width="4.5" height="16" fill="#f1e2b8"/>
+</g></g>
+
+      <!-- sinar scanner -->
+      <g class="pk-laser"><path d="M38 103 L22 99 L44 99z" fill="#ef4444" opacity=".28"/><line x1="21" y1="99" x2="44" y2="99" stroke="#ef4444" stroke-width="1.4" stroke-linecap="round"/></g>
+      <!-- hitungan -->
+      <g transform="translate(118,84)"><text class="pk-num" style="animation-delay:0s">1</text><text class="pk-num" style="animation-delay:.6s">2</text><text class="pk-num" style="animation-delay:1.2s">3</text></g>
+      <!-- tangan 3 pekerja (di depan barang) -->
+      <g transform="translate(32,0)"><g transform="translate(-12,71)"><g class="pk-arm pk-scan" style="--s:1;animation-duration:1.2s;animation-delay:0s"><path d="M0 0 L0 33" stroke="#4b57d4" stroke-width="7.5" stroke-linecap="round"/><circle cy="35" r="3.6" fill="#f2c9a0"/><rect x="-2" y="31" width="11" height="5.5" rx="1.5" fill="#334155"/><rect x="7" y="32" width="3" height="3.5" rx=".8" fill="#ef4444"/></g></g><g transform="translate(12,71)"><g class="pk-arm pk-rest" style="--s:-1;animation-duration:3.2s;animation-delay:-0.8s"><path d="M0 0 L0 33" stroke="#4b57d4" stroke-width="7.5" stroke-linecap="round"/><circle cy="35" r="3.6" fill="#f2c9a0"/></g></g></g><g transform="translate(96,0)"><g transform="translate(-12,71)"><g class="pk-arm pk-press" style="--s:1;animation-duration:0.7s;animation-delay:0s"><path d="M0 0 L0 33" stroke="#10b981" stroke-width="7.5" stroke-linecap="round"/><circle cy="35" r="3.6" fill="#d9a273"/></g></g><g transform="translate(12,71)"><g class="pk-arm pk-press" style="--s:-1;animation-duration:0.7s;animation-delay:-0.35s"><path d="M0 0 L0 33" stroke="#10b981" stroke-width="7.5" stroke-linecap="round"/><circle cy="35" r="3.6" fill="#d9a273"/></g></g></g><g transform="translate(160,0)"><g transform="translate(-12,71)"><g class="pk-arm pk-press" style="--s:1;animation-duration:0.9s;animation-delay:0s"><path d="M0 0 L0 33" stroke="#f59e0b" stroke-width="7.5" stroke-linecap="round"/><circle cy="35" r="3.6" fill="#c68a5c"/><circle cy="36" r="4.6" fill="none" stroke="#d4a017" stroke-width="2.4"/><circle cy="36" r="1.4" fill="#92711a"/></g></g><g transform="translate(12,71)"><g class="pk-arm pk-press" style="--s:-1;animation-duration:0.9s;animation-delay:-0.45s"><path d="M0 0 L0 33" stroke="#f59e0b" stroke-width="7.5" stroke-linecap="round"/><circle cy="35" r="3.6" fill="#c68a5c"/></g></g></g>
+      <!-- laptop admin -->
+      <g transform="translate(224,0)"><rect x="-16" y="86" width="32" height="22" rx="2.5" fill="#cbd5e1" stroke="#94a3b8"/><circle cx="0" cy="97" r="2.6" fill="#94a3b8"/><rect x="-18" y="107" width="36" height="2.4" rx="1.2" fill="#94a3b8"/></g><g transform="translate(288,0)"><rect x="-16" y="86" width="32" height="22" rx="2.5" fill="#cbd5e1" stroke="#94a3b8"/><circle cx="0" cy="97" r="2.6" fill="#94a3b8"/><rect x="-18" y="107" width="36" height="2.4" rx="1.2" fill="#94a3b8"/></g>
+    </svg>
   </div>
   <div id="splashTitle">StockMaster Barcode</div>
   <div id="splashSub">Memuat aplikasi…</div>
 </div>
+<script>
+(function () {
+  const t = document.getElementById('splashClock'), d = document.getElementById('splashDate'), sp = document.getElementById('splash');
+  let ft, fd;
+  try {
+    ft = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    fd = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  } catch (e) {}
+  function tick() {
+    const n = new Date();
+    if (ft) { t.textContent = ft.format(n).replace(/\./g, ':') + ' WIB'; d.textContent = fd.format(n); }
+    else { const w = new Date(n.getTime() + n.getTimezoneOffset() * 60000 + 7 * 3600000), p = x => String(x).padStart(2, '0'); t.textContent = p(w.getHours()) + ':' + p(w.getMinutes()) + ':' + p(w.getSeconds()) + ' WIB'; }
+    if (sp.classList.contains('hide')) clearInterval(iv);
+  }
+  const iv = setInterval(tick, 1000); tick();
+})();
+</script>
 <script>
 window.Splash = (function () {
   const el = document.getElementById('splash'), MIN = 1200;
@@ -303,6 +473,13 @@ window.Splash = (function () {
               <i class="fa-solid fa-power-off"></i> Buka Kamera Scanner
             </button>
           </div>
+          <!-- Terkunci saat simpan & reset otomatis -->
+          <div id="autoSaveOverlay" class="hidden absolute inset-0 z-30 bg-slate-900/90 flex flex-col items-center justify-center p-3 text-center text-white">
+            <i class="fa-solid fa-cloud-arrow-up text-2xl text-emerald-300 mb-1 animate-pulse"></i>
+            <p id="autoSaveMsg" class="text-xs font-semibold"></p>
+            <p class="text-[10px] text-slate-300 mt-0.5">Scan dikunci sampai semua item direset</p>
+            <button type="button" id="autoSaveRetry" onclick="autoSaveRetryNow()" class="hidden mt-2 px-3 py-1 bg-emerald-600 rounded-lg text-[11px] font-semibold">Coba lagi sekarang</button>
+          </div>
         </div>
 
         <!-- Diagnostic Error Box -->
@@ -389,6 +566,22 @@ window.Splash = (function () {
           <button type="button" data-d="1" onclick="setAutoDelay(1)" class="autoDelayBtn py-2 rounded-lg text-xs font-bold border transition">1 dtk</button>
           <button type="button" data-d="1.5" onclick="setAutoDelay(1.5)" class="autoDelayBtn py-2 rounded-lg text-xs font-bold border transition">1,5 dtk</button>
           <button type="button" data-d="2" onclick="setAutoDelay(2)" class="autoDelayBtn py-2 rounded-lg text-xs font-bold border transition">2 dtk</button>
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-3">
+        <div><p class="text-xs font-semibold text-slate-700">Simpan &amp; reset otomatis</p><p class="text-[11px] text-slate-400">Jika total unit mencapai batas yang kamu tentukan: otomatis disimpan sebagai rak baru lalu semua item dihapus, diumumkan lewat suara. Scan terkunci selama proses</p></div>
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input type="checkbox" id="switchAutoSave" onchange="setFlowSetting('autoSave', this.checked)" class="sr-only peer">
+          <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+        </label>
+      </div>
+      <div id="autoSaveLimitBox" class="hidden">
+        <label for="autoSaveLimit" class="block text-[11px] font-semibold text-slate-600 mb-1.5">Batas total unit untuk simpan &amp; reset</label>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="stepAutoSaveLimit(-1)" class="w-9 h-9 shrink-0 rounded-lg border border-slate-300 bg-slate-50 text-slate-700 font-bold" aria-label="Kurangi">&minus;</button>
+          <input type="text" id="autoSaveLimit" inputmode="numeric" autocomplete="off" pattern="[0-9]*" oninput="this.value=this.value.replace(/\D/g,'')" onchange="setAutoSaveLimit(this.value)" class="w-full h-9 px-3 bg-slate-50 border border-slate-300 rounded-lg text-sm text-center font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <button type="button" onclick="stepAutoSaveLimit(1)" class="w-9 h-9 shrink-0 rounded-lg border border-slate-300 bg-slate-50 text-slate-700 font-bold" aria-label="Tambah">+</button>
+          <span class="text-[11px] text-slate-500 shrink-0">unit</span>
         </div>
       </div>
         </div>
@@ -788,6 +981,7 @@ window.Splash = (function () {
     document.addEventListener('DOMContentLoaded', renderScanMode);
 
     function onDeviceScan(code) {
+      if (window.autoSaveLock) { showToast('Sedang simpan otomatis, scan dikunci', 'error'); return; }
       if (isScanBusy) { showToast('Selesaikan dulu barang yang sedang diinput', 'error'); return; }
       isScanBusy = true;
       pauseScanner(true); // video tetap hidup untuk memotret
@@ -975,6 +1169,7 @@ window.Splash = (function () {
     }
 
     function onScanSuccess(decodedText) {
+      if (window.autoSaveLock) return; // simpan & reset otomatis sedang berjalan
       if (scanMode === 'device' || !isScannerRunning || isScanBusy) return;
       if (dupCooldown.code && dupCooldown.code === normalizeBarcode(decodedText) && Date.now() < dupCooldown.until) return;
       if (!confirmScan(decodedText)) return;
@@ -1396,8 +1591,8 @@ window.Splash = (function () {
 
     // ===== Pengaturan alur input (switch) =====
     function loadSettings() {
-      try { const s = JSON.parse(localStorage.getItem('stockSettings')) || {}; return { askName: s.askName !== false, askNote: s.askNote !== false, askDup: s.askDup !== false, autoShot: s.autoShot === true, autoJepret: s.autoJepret === true && s.autoShot !== true, autoDelay: [0.5, 1, 1.5, 2].includes(+s.autoDelay) ? +s.autoDelay : 1.5 }; }
-      catch (e) { return { askName: true, askNote: true, askDup: true, autoShot: false, autoJepret: false, autoDelay: 1.5 }; }
+      try { const s = JSON.parse(localStorage.getItem('stockSettings')) || {}; return { askName: s.askName !== false, askNote: s.askNote !== false, askDup: s.askDup !== false, autoShot: s.autoShot === true, autoJepret: s.autoJepret === true && s.autoShot !== true, autoSave: s.autoSave !== false, autoSaveLimit: (Number.isInteger(+s.autoSaveLimit) && +s.autoSaveLimit >= 1) ? Math.min(+s.autoSaveLimit, 99999) : 50, autoDelay: [0.5, 1, 1.5, 2].includes(+s.autoDelay) ? +s.autoDelay : 1.5 }; }
+      catch (e) { return { askName: true, askNote: true, askDup: true, autoShot: false, autoJepret: false, autoSave: true, autoSaveLimit: 50, autoDelay: 1.5 }; }
     }
     const settings = loadSettings();
 
@@ -1416,6 +1611,20 @@ window.Splash = (function () {
       showToast('Waktu jepret ' + String(v).replace('.', ',') + ' detik', 'success');
     }
 
+    function updateAutoSaveLimitUI() {
+      document.getElementById('autoSaveLimitBox').classList.toggle('hidden', !settings.autoSave);
+      document.getElementById('autoSaveLimit').value = settings.autoSaveLimit;
+    }
+    function setAutoSaveLimit(v) {
+      const n = parseInt(v, 10);
+      if (!(n >= 1)) { updateAutoSaveLimitUI(); showToast('Batas minimal 1 unit', 'error'); return; }
+      settings.autoSaveLimit = Math.min(n, 99999);
+      try { localStorage.setItem('stockSettings', JSON.stringify(settings)); } catch (e) {}
+      updateAutoSaveLimitUI();
+      showToast('Simpan & reset otomatis saat total unit mencapai ' + settings.autoSaveLimit, 'success');
+    }
+    function stepAutoSaveLimit(d) { setAutoSaveLimit((settings.autoSaveLimit || 50) + d); }
+
     function setFlowSetting(key, val) {
       settings[key] = val;
       // Mode auto dan Auto jepret saja tidak boleh hidup bersamaan
@@ -1423,7 +1632,8 @@ window.Splash = (function () {
       if (val && key === 'autoJepret' && settings.autoShot) { settings.autoShot = false; document.getElementById('switchAutoShot').checked = false; }
       try { localStorage.setItem('stockSettings', JSON.stringify(settings)); } catch (e) {}
       if (key === 'autoShot' || key === 'autoJepret') updateAutoDelayUI();
-      showToast(({ askName: 'Input nama ', askNote: 'Catatan tambahan ', askDup: 'Input stok barang yang sudah discan ', autoShot: 'Mode auto ', autoJepret: 'Auto jepret saja ' }[key] || key + ' ') + (val ? 'diaktifkan' : ((key === 'autoShot' || key === 'autoJepret') ? 'dimatikan' : 'dilewati')), "success");
+      if (key === 'autoSave') updateAutoSaveLimitUI();
+      showToast(({ askName: 'Input nama ', askNote: 'Catatan tambahan ', askDup: 'Input stok barang yang sudah discan ', autoShot: 'Mode auto ', autoJepret: 'Auto jepret saja ', autoSave: 'Simpan & reset otomatis ' }[key] || key + ' ') + (val ? 'diaktifkan' : ((key === 'autoShot' || key === 'autoJepret' || key === 'autoSave') ? 'dimatikan' : 'dilewati')), "success");
     }
 
     // Tinggi kartu ekspor dipakai kamera agar tidak saling menimpa
@@ -1441,7 +1651,9 @@ window.Splash = (function () {
       document.getElementById('switchAskDup').checked = settings.askDup;
       document.getElementById('switchAutoShot').checked = settings.autoShot;
       document.getElementById('switchAutoJepret').checked = settings.autoJepret;
+      document.getElementById('switchAutoSave').checked = settings.autoSave;
       updateAutoDelayUI();
+      updateAutoSaveLimitUI();
     });
 
     function openQtyStep() {
@@ -1550,6 +1762,7 @@ window.Splash = (function () {
 
     function handleManualSubmit(e) {
       e.preventDefault();
+      if (window.autoSaveLock) { showToast('Sedang simpan otomatis, input dikunci', 'error'); return; }
       const barcode = normalizeBarcode(document.getElementById('manualBarcode').value);
       const name = document.getElementById('manualName').value.trim();
       const qty = parseInt(document.getElementById('manualQty').value, 10);
@@ -2323,42 +2536,49 @@ setActive(slides[0]||null);
     return String(h);
   }
 
+  // Inti penyimpanan: 1 rak baru bernomor urut. Melempar error jika gagal.
+  async function saveRack() {
+    ensureRoom();
+    const h = listHash();
+    const f = await sdk(), room = Online.room;
+    const snap = await f.fs.getDocs(colRef(f, room));
+    let no = 0; snap.forEach(d => { if (/^\d+$/.test(d.id)) no = Math.max(no, +d.id); });
+    no++;
+    const rak = String(no), ops = [];
+    let order = 0;
+    for (const it of stockList) {
+      ops.push([fbKey(it.barcode), {
+        barcode: it.barcode, name: it.name, qty: Number(it.qty) || 0, note: it.note || '-',
+        timestamp: it.timestamp || '', thumb: await thumbFor(it.image || ''), order: ++order
+      }]);
+    }
+    for (let i = 0; i < ops.length; i += 50) {
+      const b = f.fs.writeBatch(f.db);
+      ops.slice(i, i + 50).forEach(([k, d]) => b.set(docRef(f, room, rak, 'cards', k), d));
+      await b.commit();
+    }
+    await f.fs.setDoc(docRef(f, room, rak), {
+      no, name: 'Rak ' + no, count: stockList.length,
+      totalQty: stockList.reduce((a, it) => a + (Number(it.qty) || 0), 0),
+      updatedAt: f.fs.serverTimestamp()
+    });
+    LS.set('stockLastSave', JSON.stringify({ h, no, r: ROOM }));
+    if (typeof markExported === 'function') markExported(); // agar nama rak naik 1 setelah data dihapus, seperti setelah ekspor card
+    return no;
+  }
+
   // Tombol Simpan: rak baru bernomor urut, lalu tawaran hapus data (2x konfirmasi seperti ekspor card)
   window.onlineSaveNow = async function () {
-    if (Online.busy) return;
+    if (Online.busy || window.autoSaveLock) return;
     if (!stockList.length) { showToast('Belum ada data untuk disimpan', 'error'); return; }
     const h = listHash();
     let last = null; try { last = JSON.parse(LS.get('stockLastSave') || 'null'); } catch (e) {}
     if (last && last.h === h && last.r === ROOM && !confirm(`Data ini sudah tersimpan sebagai rak ${last.no}. Simpan lagi sebagai rak baru?`)) return;
-    ensureRoom();
     const btn = $('btnSaveFb');
     Online.busy = true; setStatus('syncing');
     if (btn) { btn.disabled = true; btn.classList.add('animate-pulse'); }
     try {
-      const f = await sdk(), room = Online.room;
-      const snap = await f.fs.getDocs(colRef(f, room));
-      let no = 0; snap.forEach(d => { if (/^\d+$/.test(d.id)) no = Math.max(no, +d.id); });
-      no++;
-      const rak = String(no), ops = [];
-      let order = 0;
-      for (const it of stockList) {
-        ops.push([fbKey(it.barcode), {
-          barcode: it.barcode, name: it.name, qty: Number(it.qty) || 0, note: it.note || '-',
-          timestamp: it.timestamp || '', thumb: await thumbFor(it.image || ''), order: ++order
-        }]);
-      }
-      for (let i = 0; i < ops.length; i += 50) {
-        const b = f.fs.writeBatch(f.db);
-        ops.slice(i, i + 50).forEach(([k, d]) => b.set(docRef(f, room, rak, 'cards', k), d));
-        await b.commit();
-      }
-      await f.fs.setDoc(docRef(f, room, rak), {
-        no, name: 'Rak ' + no, count: stockList.length,
-        totalQty: stockList.reduce((a, it) => a + (Number(it.qty) || 0), 0),
-        updatedAt: f.fs.serverTimestamp()
-      });
-      LS.set('stockLastSave', JSON.stringify({ h, no, r: ROOM }));
-      if (typeof markExported === 'function') markExported(); // agar nama rak naik 1 setelah data dihapus, seperti setelah ekspor card
+      const no = await saveRack();
       setStatus('ok'); showToast('Tersimpan sebagai rak ' + no);
       window.clearSrc = 'fb'; window.clearRackNo = no;
       offerClearAfterShare();
@@ -2370,6 +2590,70 @@ setActive(slides[0]||null);
       if (btn) { btn.disabled = false; btn.classList.remove('animate-pulse'); }
     }
   };
+
+  // ======================================================================
+  // SIMPAN & RESET OTOMATIS: total unit >= batas yang ditentukan user (settings.autoSaveLimit, default 50)
+  // Urutan: kunci scan -> suara pengumuman -> simpan ke rak baru -> hapus semua item -> suara "semua item direset" -> buka kunci
+  // Jika simpan gagal, data TIDAK dihapus; scan tetap terkunci dan simpan dicoba ulang sampai berhasil.
+  // ======================================================================
+  const autoSaveLimit = () => Math.max(1, Number(settings.autoSaveLimit) || 50);
+  window.autoSaveLock = false;
+  let autoWake = null;
+  const totalUnits = () => stockList.reduce((a, it) => a + (Number(it.qty) || 0), 0);
+  const sleep = ms => new Promise(r => { const t = setTimeout(r, ms); autoWake = () => { clearTimeout(t); r(); }; });
+  const speakWait = text => new Promise(r => speakText(text, r));
+  async function speechIdle(max) {
+    const t0 = Date.now();
+    while ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending) && Date.now() - t0 < max) await sleep(150);
+  }
+  function autoUI(msg, retry) {
+    const o = $('autoSaveOverlay'); if (!o) return;
+    o.classList.toggle('hidden', msg === null);
+    if (msg !== null) { $('autoSaveMsg').textContent = msg; $('autoSaveRetry').classList.toggle('hidden', !retry); }
+  }
+  window.autoSaveRetryNow = () => { if (autoWake) autoWake(); };
+
+  // Dipanggil setiap data berubah (saveAndRefresh)
+  window.onlineAfterSave = function () {
+    if (window.IS_VIEWER || window.autoSaveLock || Online.busy || settings.autoSave === false) return;
+    if (totalUnits() >= autoSaveLimit()) runAutoSave();
+  };
+
+  async function runAutoSave() {
+    window.autoSaveLock = true; // scan langsung terkunci
+    try { if (typeof hideUndoToast === 'function') hideUndoToast(); } catch (e) {}
+    autoUI('Total unit ' + totalUnits() + ' tercapai. Menyimpan otomatis…', false);
+    try {
+      await speechIdle(2500); // tunggu suara "Stok/Total ..." sebelumnya selesai
+      await speakWait('Total unit tercapai, simpan otomatis');
+      let no = null, failed = 0;
+      while (no === null) {
+        const h = listHash();
+        Online.busy = true; setStatus('syncing');
+        try {
+          const n = await saveRack();
+          if (listHash() === h) no = n; // jika data berubah saat menyimpan, simpan ulang agar tidak ada yang hilang
+        } catch (e) {
+          console.error('Simpan otomatis gagal:', e); setStatus('error');
+          autoUI('Gagal menyimpan, mencoba lagi…', true);
+          if (!failed++) showToast('Simpan otomatis gagal, mencoba lagi…', 'error');
+          await sleep(8000);
+        }
+      }
+      Online.busy = false; setStatus('ok');
+      autoUI('Tersimpan sebagai rak ' + no + '. Mereset semua item…', false);
+      if (typeof onlineBeforeClear === 'function') onlineBeforeClear();
+      stockList = []; activeUnblurredBarcode = null;
+      saveAndRefresh();
+      const next = afterDataCleared();
+      showToast('Tersimpan sebagai rak ' + no + '. Semua item direset.' + (next ? ' Nama file berikutnya: ' + next : ''));
+      await speakWait('Semua item direset');
+    } finally {
+      Online.busy = false;
+      window.autoSaveLock = false; autoUI(null);
+      try { resumeScanner(); } catch (e) {}
+    }
+  }
 
   // ======================================================================
   // SISI PENONTON: daftar rak -> buka rak -> tampilan card (sama dengan Ekspor Card)
@@ -2444,19 +2728,95 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
 .ri{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .ri b{font-size:17px}
 .ri span{font-size:13px;opacity:.92}
-.ri small{font-size:11px;opacity:.7}`;
+.ri small{font-size:11px;opacity:.7}
+.phone{position:relative}
+.adm{position:absolute;top:16px;right:18px;z-index:5;width:38px;height:38px;border-radius:50%;border:1px solid #dfe3ee;background:#fff;color:#64748b;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.adm.on{background:#e11d48;border-color:#e11d48;color:#fff}
+.fld{width:100%;height:44px;margin:0 0 10px;border:1px solid #dfe3ee;border-radius:12px;padding:0 14px;font:inherit;font-size:14px;color:#0f172a;outline:0;background:#fff}
+.fld:focus{border-color:#4b57d4}
+.rk .rc.rd{background:#be123c;color:#fff}
+.bar .adm-only{display:none}
+.bar.isadm .adm-only{display:flex}
+.bar button.del{background:#e11d48;color:#fff}`;
   const CV_MEDIA = '@media (max-width:479px){#cv{padding:8px}#cv .phone{border-radius:30px}}@media (min-width:480px){#cv{padding:32px 16px}}';
   const cvCss = () => CV_ROOT + CV_FLAT.replace(/([^{}]+)\{/g, (m, s) => s.split(',').map(x => '#cv ' + x.trim()).join(',') + '{') + CV_MEDIA;
 
   const ICON_BOX = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>';
   const ICON_SEARCH = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
   const ICON_PHOTO = '<svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>';
+  const ICON_LOCK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  const ICON_UNLOCK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
+  const ICON_TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
   const fmtTime = ts => { try { return ts.toDate().toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+
+  // ---------- Mode admin (hapus riwayat & item): user tkpo + password admin ----------
+  // Catatan: ini hanya pengunci tampilan. Perlindungan sebenarnya butuh Firestore Rules/Auth (lihat panduan di aplikasi).
+  const ADM_H = '8673acd44e61170324fd8fddb28b93588b743d187ae96260a0876ad9ae068a03', ADM_B = 'dGtwbzpkZXdh', ADM_KEY = 'stockAdminAt', ADM_TTL = 5 * 60 * 1000;
+  let admFails = 0, admLockUntil = 0, admRedraw = () => {};
+  const admAt = () => { try { return +sessionStorage.getItem(ADM_KEY) || 0; } catch (e) { return 0; } };
+  const isAdmin = () => Date.now() - admAt() < ADM_TTL;
+  const admTouch = () => { try { sessionStorage.setItem(ADM_KEY, String(Date.now())); } catch (e) {} };
+  const admOff = () => { try { sessionStorage.removeItem(ADM_KEY); } catch (e) {} };
+  async function admCheck(u, p) {
+    u = u.trim().toLowerCase();
+    try {
+      if (window.crypto && crypto.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(u + ':' + p));
+        return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('') === ADM_H;
+      }
+      return btoa(u + ':' + p) === ADM_B;
+    } catch (e) { return false; }
+  }
+  function paintAdm() {
+    const b = $('admBtn'); if (!b) return;
+    const on = isAdmin();
+    b.classList.toggle('on', on); b.innerHTML = on ? ICON_UNLOCK : ICON_LOCK;
+    b.title = on ? 'Mode admin aktif (ketuk untuk keluar)' : 'Mode admin (untuk menghapus)';
+    const bar = document.querySelector('#cv .bar'); if (bar) bar.classList.toggle('isadm', on);
+  }
+  function askAdmin(cb) {
+    const sheet = $('csheet'), panel = $('cpanel');
+    panel.innerHTML = `<h2>Mode admin</h2><p class="dlgt">Masukkan akun admin untuk bisa menghapus riwayat dan item.</p>
+      <input class="fld" id="aU" type="text" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="tkpo">
+      <input class="fld" id="aP" type="password" placeholder="Password" autocomplete="current-password">
+      <p class="err" id="aE" style="display:none;margin:0 0 10px"></p>
+      <div class="btns"><button class="bt" id="aNo">Batal</button><button class="bt ok" id="aYes">Buka</button></div>`;
+    sheet.classList.add('on'); setTimeout(() => { const x = $('aP'); if (x) x.focus(); }, 60);
+    const err = m => { const e = $('aE'); e.textContent = m; e.style.display = 'block'; $('aP').value = ''; };
+    const go = async () => {
+      const wait = Math.ceil((admLockUntil - Date.now()) / 1000);
+      if (wait > 0) { err('Terlalu banyak percobaan. Coba lagi dalam ' + wait + ' detik.'); return; }
+      if (await admCheck($('aU').value, $('aP').value)) { admFails = 0; admTouch(); sheet.classList.remove('on'); paintAdm(); admRedraw(); if (cb) cb(); return; }
+      if (++admFails >= 5) { admFails = 0; admLockUntil = Date.now() + 30000; err('Terlalu banyak percobaan. Coba lagi dalam 30 detik.'); }
+      else err('Username atau password salah.');
+    };
+    $('aYes').onclick = go; $('aNo').onclick = () => sheet.classList.remove('on');
+    $('aP').onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
+  // Jalankan aksi hapus hanya jika mode admin aktif (minta login admin jika belum / sudah habis)
+  function ensureAdmin(cb) { if (isAdmin()) { admTouch(); cb(); } else askAdmin(cb); }
+  function admToggle() {
+    if (isAdmin()) { admOff(); paintAdm(); admRedraw(); toast('Mode admin dimatikan'); }
+    else askAdmin(() => toast('Mode admin aktif'));
+  }
+  async function deleteRack(f, room, id) {
+    const snap = await f.fs.getDocs(colRef(f, room, id, 'cards'));
+    const refs = []; snap.forEach(d => refs.push(d.ref));
+    for (let i = 0; i < refs.length; i += 400) {
+      const b = f.fs.writeBatch(f.db);
+      refs.slice(i, i + 400).forEach(r => b.delete(r));
+      await b.commit();
+    }
+    await f.fs.deleteDoc(docRef(f, room, id));
+  }
 
   function shell(inner) {
     document.title = 'Riwayat Stok';
     const v = $('viewerApp'); v.className = '';
-    v.innerHTML = `<style>${cvCss()}</style><div id="cv"><div class="phone">${inner}</div><div class="sheet" id="csheet"><div class="panel" id="cpanel"></div></div><div class="toast" id="ctoast"></div></div>`;
+    v.innerHTML = `<style>${cvCss()}</style><div id="cv"><div class="phone"><button type="button" class="adm" id="admBtn"></button>${inner}</div><div class="sheet" id="csheet"><div class="panel" id="cpanel"></div></div><div class="toast" id="ctoast"></div></div>`;
+    admRedraw = () => {};
+    $('admBtn').onclick = admToggle; paintAdm();
+    if (!shell.t) shell.t = setInterval(() => { const was = !!document.querySelector('#cv .adm.on'); paintAdm(); if (was && !isAdmin()) admRedraw(); }, 5000);
   }
   const setLive = (state) => { if (state !== 'wait') Splash.done(); const e = $('ccnt'); if (e) e.textContent = { ok: 'Realtime', wait: 'Menyambung…', error: 'Gagal terhubung' }[state]; };
   function toast(m) { const t = $('ctoast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.k); toast.k = setTimeout(() => t.classList.remove('on'), 1800); }
@@ -2504,10 +2864,8 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
           .catch(() => toast('Gagal menyimpan status dicek'));
       };
     });
-    f.fs.onSnapshot(f.fs.query(colRef(f, room), f.fs.orderBy('no', 'desc')), snap => {
-      setLive('ok');
-      rows = []; snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
-      const ck = rows.filter(r => r.checked).length;
+    const draw = () => {
+      const ck = rows.filter(r => r.checked).length, adm = isAdmin();
       $('csub').textContent = rows.length + ' rak' + (ck ? ` \u00b7 ${ck} dicek` : '');
       $('rlist').innerHTML = rows.length ? rows.map(r => `
         <div class="rk${r.checked ? ' ok' : ''}">
@@ -2517,7 +2875,30 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
           </a>
           <button class="rc" data-rk="${esc(r.id)}">${r.checked ? ICON_OK + 'Sudah dicek' : ICON_NO + 'Belum dicek &middot; ketuk untuk tandai'}</button>
+          ${adm ? `<button class="rc rd" data-del="${esc(r.id)}">${ICON_TRASH}Hapus rak</button>` : ''}
         </div>`).join('') : '<div class="none" style="display:block">Belum ada rak yang tersimpan.</div>';
+    };
+    admRedraw = draw;
+    $('rlist').addEventListener('click', e => {
+      const bd = e.target.closest('[data-del]'); if (!bd) return;
+      const r = rows.find(x => x.id === bd.dataset.del); if (!r) return;
+      ensureAdmin(() => {
+        const no = esc(r.no ?? r.id);
+        $('cpanel').innerHTML = `<h2>Hapus Rak ${no}?</h2><p class="dlgt">${Number(r.count) || 0} item di rak ini akan dihapus permanen dan tidak bisa dikembalikan.</p>
+          <div class="btns"><button class="bt" id="xNo">Batal</button><button class="bt warn" id="xYes">Ya, hapus</button></div>`;
+        sheet.classList.add('on');
+        $('xNo').onclick = () => sheet.classList.remove('on');
+        $('xYes').onclick = async () => {
+          sheet.classList.remove('on'); toast('Menghapus…');
+          try { await deleteRack(f, room, r.id); admTouch(); toast('Rak ' + (r.no ?? r.id) + ' dihapus'); }
+          catch (err) { console.error(err); toast('Gagal menghapus rak'); }
+        };
+      });
+    });
+    f.fs.onSnapshot(f.fs.query(colRef(f, room), f.fs.orderBy('no', 'desc')), snap => {
+      setLive('ok');
+      rows = []; snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
+      draw();
     }, e => { console.error(e); setLive('error'); $('csub').textContent = 'Cek Rules Firestore'; });
   }
 
@@ -2529,10 +2910,11 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
       <div class="track" id="ctrack"></div>
       <div class="none" id="cnone">Tidak ada barang yang cocok dengan pencarian.</div>
       <div class="chips" id="cchips"></div>
-      <div class="bar">
+      <div class="bar" id="cbar">
         <button id="bFlip" title="Barcode besar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5v14M8 5v14M12 5v14M16 5v14M20 5v14"/><path d="M6 5v14M14 5v14" stroke-width="1"/></svg></button>
         <button id="bCk" title="Centang"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg></button>
         <button id="bDl" class="main" title="Unduh foto"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
+        <button id="bDel" class="adm-only del" title="Hapus item"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
         <button id="bMore" title="Detail"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
       </div>`);
     setLive('wait');
@@ -2629,6 +3011,24 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
       const d = D[+cur.dataset.i], a = document.createElement('a');
       a.href = img.src; a.download = (d.n.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40) || 'foto') + '.jpg';
       document.body.appendChild(a); a.click(); document.body.removeChild(a); toast('Foto diunduh');
+    };
+    $('bDel').onclick = () => {
+      if (!cur) return; const d = D[+cur.dataset.i];
+      ensureAdmin(() => {
+        $('cpanel').innerHTML = `<h2>Hapus item ini?</h2><p class="dlgt">${esc(d.n)} (stok ${d.q}) akan dihapus permanen dari Rak ${esc(rak)}.</p>
+          <div class="btns"><button class="bt" id="xNo">Batal</button><button class="bt warn" id="xYes">Ya, hapus</button></div>`;
+        sheet.classList.add('on');
+        $('xNo').onclick = () => sheet.classList.remove('on');
+        $('xYes').onclick = async () => {
+          sheet.classList.remove('on');
+          try {
+            const bt = f.fs.writeBatch(f.db);
+            bt.delete(docRef(f, room, rak, 'cards', d.id));
+            bt.update(docRef(f, room, rak), { count: f.fs.increment(-1), totalQty: f.fs.increment(-d.q) });
+            await bt.commit(); admTouch(); toast('Item dihapus');
+          } catch (err) { console.error(err); toast('Gagal menghapus item'); }
+        };
+      });
     };
     $('bMore').onclick = () => {
       if (!cur) return; const d = D[+cur.dataset.i]; panel.innerHTML = '';
