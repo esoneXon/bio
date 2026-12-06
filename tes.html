@@ -373,6 +373,13 @@ window.Splash = (function () {
           <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
         </label>
       </div>
+      <div class="flex items-center justify-between gap-3">
+        <div><p class="text-xs font-semibold text-slate-700">Auto jepret saja</p><p class="text-[11px] text-slate-400">Jika hidup: barcode terbaca, hitung mundur lalu memotret sendiri. Nama, stok (ketik/suara) &amp; catatan tetap diisi seperti biasa. Tidak bisa bersamaan dengan Mode auto</p></div>
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input type="checkbox" id="switchAutoJepret" onchange="setFlowSetting('autoJepret', this.checked)" class="sr-only peer">
+          <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+        </label>
+      </div>
       <div id="autoDelayBox" class="hidden">
         <p class="text-[11px] font-semibold text-slate-600 mb-1.5">Waktu jepret setelah barcode terbaca</p>
         <div class="grid grid-cols-4 gap-2">
@@ -550,6 +557,7 @@ window.Splash = (function () {
           <input type="text" inputmode="numeric" autocomplete="off" data-stok pattern="[0-9]*" oninput="this.value=this.value.replace(/\D/g,'')" id="modalQtyInput" required value="1" placeholder="Jumlah stok..." 
             class="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
         </div>
+        <div id="qtyConfirmHint" class="hidden mb-4 -mt-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800"></div>
         <div class="flex justify-end gap-2">
           <button type="button" onclick="cancelScanFlow()" class="px-4 py-2.5 bg-slate-100 text-slate-600 hover:bg-slate-200 rounded-xl text-xs font-semibold">Batal</button>
           <button type="submit" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow">
@@ -721,6 +729,8 @@ window.Splash = (function () {
     let currentScannedImage = "", currentScannedBarcode = "", currentScannedName = "", currentScannedQty = 1, isScanBusy = false, toastTimer = null;
     const CONFIRM_KEYWORDS = /\b(ok|okay|oke|okee|lanjut|next)$/i;
     const SKIP_KEYWORDS = /\b(skip)$/i;
+    const YES_WORDS = /\b(ya|iya|yap|betul|benar|bener|yoi|sip|setuju|ok|oke|okay|lanjut)\b/i;
+    const NO_WORDS = /\b(tidak|nggak|enggak|gak|bukan|salah|belum)\b/i;
 
     function loadStock() {
       let raw = null, embedded = null;
@@ -981,7 +991,7 @@ window.Splash = (function () {
       playSfx('scan');
       document.getElementById('photoBarcodeText').innerText = decodedText;
       document.getElementById('photoBar').classList.remove('hidden');
-      if (settings.autoShot) startAutoShot(); else setPhotoMode(false);
+      if (settings.autoShot || settings.autoJepret) startAutoShot(); else setPhotoMode(false);
     }
 
     // ===== Mode auto: hitung mundur (0,5 / 1 / 1,5 / 2 dtk) -> potret sendiri -> simpan dengan stok 1 =====
@@ -1007,6 +1017,14 @@ window.Splash = (function () {
       if (!isScanBusy) return; // sudah dibatalkan
       const code = currentScannedBarcode;
       const img = captureScanFrame();
+      if (settings.autoJepret && !settings.autoShot) {
+        // Auto jepret saja: foto diambil otomatis, lalu alur biasa (nama -> stok -> catatan)
+        if (!img) showToast('Gagal memotret, lanjut tanpa foto', 'error');
+        currentScannedImage = img || '';
+        playSfx('scan');
+        openNameStep();
+        return;
+      }
       if (!img) showToast('Gagal memotret, disimpan tanpa foto', 'error');
       document.getElementById('photoBar').classList.add('hidden');
       playSfx('scan');
@@ -1231,6 +1249,7 @@ window.Splash = (function () {
 
     function stopVoiceListening() {
       currentVoiceStep = 0; voiceHandled = true;
+      resetQtyConfirm();
       clearTimeout(voiceTimer);
       if (recognition) { try { recognition.abort(); } catch (e) {} }
       updateVoiceIndicators();
@@ -1259,6 +1278,55 @@ window.Splash = (function () {
       return d ? parseInt(d[0], 10) : NaN;
     }
 
+
+    // ===== Konfirmasi jumlah stok lewat suara =====
+    // Alur: "35 lanjut" -> "Stok 35, betul?" -> "ya/betul" = lanjut | "tidak 32" = ganti ke 32 lalu ditanya lagi | "tidak" = diminta menyebut angka
+    let qtyConfirmState = 0, qtyConfirmTimer = null; // 0 tidak aktif, 1 menunggu ya/tidak, 2 menunggu angka baru
+    function showQtyHint(html) {
+      const h = document.getElementById('qtyConfirmHint');
+      h.innerHTML = html; h.classList.remove('hidden');
+    }
+    function resetQtyConfirm() {
+      qtyConfirmState = 0; clearTimeout(qtyConfirmTimer);
+      const h = document.getElementById('qtyConfirmHint');
+      if (h) h.classList.add('hidden');
+    }
+    function resumeQtyListening() {
+      if (qtyConfirmState && currentVoiceStep === 2 && isVoiceModeActive) startVoiceListening(2);
+    }
+    function askQtyConfirm(n) {
+      qtyConfirmState = 1; clearTimeout(qtyConfirmTimer);
+      showQtyHint('Stok <b>' + n + '</b> sudah betul? Ucapkan <b>"ya"</b> / <b>"betul"</b>, atau koreksi: <b>"tidak 32"</b>');
+      speakText('Stok ' + n + ', betul?', resumeQtyListening); // mikrofon baru menyala lagi setelah suara selesai
+    }
+    function askQtyCorrection() {
+      qtyConfirmState = 2; clearTimeout(qtyConfirmTimer);
+      showQtyHint('Sebutkan angka stok yang benar, misal: <b>"32"</b>');
+      speakText('Sebutkan angka stok yang benar', resumeQtyListening);
+    }
+    function handleQtyConfirmResult(text) {
+      clearTimeout(qtyConfirmTimer);
+      const cur = parseInt(document.getElementById('modalQtyInput').value, 10);
+      const no = NO_WORDS.test(text), yes = YES_WORDS.test(text) && !no;
+      const n = parseSpokenNumber(text), validN = !isNaN(n) && n > 0 && n <= 999;
+      // Dijawab benar ("ya", "betul", atau mengulang angka yang sama)
+      if (qtyConfirmState === 1 && !no && (!validN || n === cur) && (yes || validN)) {
+        voiceHandled = true; try { recognition.abort(); } catch (e) {}
+        resetQtyConfirm();
+        handleStep2Submit();
+        return;
+      }
+      // Dijawab salah / ada angka baru: tunggu ucapan selesai dulu (hasil sementara bisa terpotong, mis. "3" sebelum "32")
+      if (validN || (no && qtyConfirmState === 1)) {
+        qtyConfirmTimer = setTimeout(() => {
+          if (!qtyConfirmState || voiceHandled) return;
+          voiceHandled = true; try { recognition.abort(); } catch (e) {}
+          if (validN) { document.getElementById('modalQtyInput').value = n; askQtyConfirm(n); }
+          else askQtyCorrection();
+        }, 1200);
+      }
+    }
+
     function handleVoiceResult(event) {
       if (!isVoiceModeActive || voiceHandled || currentVoiceStep === 0) return;
       const text = Array.from(event.results).map(r => r[0].transcript).join(' ').trim().replace(/[.,!?]+$/, '').trim();
@@ -1271,10 +1339,11 @@ window.Splash = (function () {
         document.getElementById('modalNameInput').value = content;
         if (isConfirm && content) done(() => handleStep1Submit());
       } else if (currentVoiceStep === 2) {
+        if (qtyConfirmState) { handleQtyConfirmResult(text); return; } // sedang konfirmasi angka
         const n = parseSpokenNumber(content);
         if (!isNaN(n) && n > 0 && n <= 999) {
           document.getElementById('modalQtyInput').value = n;
-          if (isConfirm) done(() => handleStep2Submit());
+          if (isConfirm) done(() => askQtyConfirm(n)); // pastikan dulu: "Stok 35, betul?"
         }
       } else if (currentVoiceStep === 3) {
         if (isSkip) { done(() => handleStep3Skip()); return; }
@@ -1285,13 +1354,13 @@ window.Splash = (function () {
 
     // ===== Pengaturan alur input (switch) =====
     function loadSettings() {
-      try { const s = JSON.parse(localStorage.getItem('stockSettings')) || {}; return { askName: s.askName !== false, askNote: s.askNote !== false, askDup: s.askDup !== false, autoShot: s.autoShot === true, autoDelay: [0.5, 1, 1.5, 2].includes(+s.autoDelay) ? +s.autoDelay : 1.5 }; }
-      catch (e) { return { askName: true, askNote: true, askDup: true, autoShot: false, autoDelay: 1.5 }; }
+      try { const s = JSON.parse(localStorage.getItem('stockSettings')) || {}; return { askName: s.askName !== false, askNote: s.askNote !== false, askDup: s.askDup !== false, autoShot: s.autoShot === true, autoJepret: s.autoJepret === true && s.autoShot !== true, autoDelay: [0.5, 1, 1.5, 2].includes(+s.autoDelay) ? +s.autoDelay : 1.5 }; }
+      catch (e) { return { askName: true, askNote: true, askDup: true, autoShot: false, autoJepret: false, autoDelay: 1.5 }; }
     }
     const settings = loadSettings();
 
     function updateAutoDelayUI() {
-      document.getElementById('autoDelayBox').classList.toggle('hidden', !settings.autoShot);
+      document.getElementById('autoDelayBox').classList.toggle('hidden', !(settings.autoShot || settings.autoJepret));
       document.querySelectorAll('.autoDelayBtn').forEach(b => {
         const on = +b.dataset.d === settings.autoDelay;
         b.classList.toggle('bg-indigo-600', on); b.classList.toggle('text-white', on); b.classList.toggle('border-indigo-600', on);
@@ -1307,9 +1376,12 @@ window.Splash = (function () {
 
     function setFlowSetting(key, val) {
       settings[key] = val;
+      // Mode auto dan Auto jepret saja tidak boleh hidup bersamaan
+      if (val && key === 'autoShot' && settings.autoJepret) { settings.autoJepret = false; document.getElementById('switchAutoJepret').checked = false; }
+      if (val && key === 'autoJepret' && settings.autoShot) { settings.autoShot = false; document.getElementById('switchAutoShot').checked = false; }
       try { localStorage.setItem('stockSettings', JSON.stringify(settings)); } catch (e) {}
-      if (key === 'autoShot') updateAutoDelayUI();
-      showToast(({ askName: 'Input nama ', askNote: 'Catatan tambahan ', askDup: 'Input stok barang yang sudah discan ', autoShot: 'Mode auto ' }[key] || key + ' ') + (val ? 'diaktifkan' : (key === 'autoShot' ? 'dimatikan' : 'dilewati')), "success");
+      if (key === 'autoShot' || key === 'autoJepret') updateAutoDelayUI();
+      showToast(({ askName: 'Input nama ', askNote: 'Catatan tambahan ', askDup: 'Input stok barang yang sudah discan ', autoShot: 'Mode auto ', autoJepret: 'Auto jepret saja ' }[key] || key + ' ') + (val ? 'diaktifkan' : ((key === 'autoShot' || key === 'autoJepret') ? 'dimatikan' : 'dilewati')), "success");
     }
 
     // Tinggi kartu ekspor dipakai kamera agar tidak saling menimpa
@@ -1326,6 +1398,7 @@ window.Splash = (function () {
       document.getElementById('switchAskNote').checked = settings.askNote;
       document.getElementById('switchAskDup').checked = settings.askDup;
       document.getElementById('switchAutoShot').checked = settings.autoShot;
+      document.getElementById('switchAutoJepret').checked = settings.autoJepret;
       updateAutoDelayUI();
     });
 
@@ -1334,6 +1407,7 @@ window.Splash = (function () {
       document.getElementById('modalNameDisplay').innerText = currentScannedName;
       const q = document.getElementById('modalQtyInput');
       q.value = 1;
+      resetQtyConfirm();
       document.getElementById('modalStep2').classList.remove('hidden');
       setTimeout(() => { q.focus(); q.select(); }, 100);
       startVoiceListening(2);
