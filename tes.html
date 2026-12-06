@@ -412,8 +412,8 @@ window.Splash = (function () {
     e.preventDefault();
     const wait = Math.ceil((lockUntil - Date.now()) / 1000);
     if (wait > 0) { showErr('Terlalu banyak percobaan. Coba lagi dalam ' + wait + ' detik.'); return; }
-    if (await check($('loginUser').value, $('loginPass').value)) { fails = 0; unlock(); return; }
-    fails++;
+    if (await check($('loginUser').value, $('loginPass').value)) { fails = 0; unlock(); try { playSfx('login'); } catch (e) {} return; }
+    fails++; try { playSfx('fail'); } catch (e) {}
     if (fails >= 5) { fails = 0; lockUntil = Date.now() + 30000; showErr('Terlalu banyak percobaan. Coba lagi dalam 30 detik.'); }
     else showErr('Username atau password salah.');
     $('loginPass').value = '';
@@ -1945,6 +1945,48 @@ window.Splash = (function () {
     let clearStage = 0, audioCtx = null;
 
     // Getar penanda: baru = 1 pendek, barang lama = 2 pendek, tersimpan = naik, gagal = 2 panjang
+    // ===== Bank efek suara tombol: [frekuensi, mulai, durasi, gelombang, volume, frekuensi akhir] =====
+    const SFX_BANK = {
+      tap: [[950, 0, .04, 'sine', .18]],
+      select: [[700, 0, .05, 'triangle', .22], [1050, .05, .07, 'triangle', .22]],
+      on: [[600, 0, .07, 'triangle', .24], [900, .07, .11, 'triangle', .24]],
+      off: [[900, 0, .07, 'triangle', .24], [600, .07, .11, 'triangle', .24]],
+      micOn: [[800, 0, .06, 'sine', .26], [1200, .06, .06, 'sine', .26], [1600, .12, .12, 'sine', .26]],
+      micOff: [[1600, 0, .06, 'sine', .22], [1200, .06, .06, 'sine', .22], [800, .12, .12, 'sine', .22]],
+      up: [[700, 0, .08, 'sine', .26, 1100]],
+      down: [[800, 0, .08, 'sine', .26, 500]],
+      camOn: [[350, 0, .26, 'sine', .26, 1300]],
+      camOff: [[1300, 0, .26, 'sine', .22, 300]],
+      torch: [[2400, 0, .03, 'square', .1], [1600, .05, .05, 'square', .1]],
+      mirror: [[500, 0, .12, 'sawtooth', .08, 1500], [1500, .1, .12, 'sawtooth', .07, 500]],
+      cancel: [[520, 0, .08, 'triangle', .24], [340, .09, .13, 'triangle', .24]],
+      next: [[520, 0, .06, 'sine', .26], [780, .06, .06, 'sine', .26], [1040, .12, .1, 'sine', .26]],
+      skip: [[1000, 0, .1, 'sine', .2, 500]],
+      add: [[900, 0, .06, 'square', .12], [1350, .07, .14, 'square', .12]],
+      del: [[320, 0, .2, 'sawtooth', .2, 80]],
+      warn: [[440, 0, .1, 'square', .14], [440, .15, .1, 'square', .14], [330, .3, .18, 'square', .14]],
+      undo: [[800, 0, .09, 'sine', .24, 400], [400, .1, .12, 'sine', .22, 800]],
+      reveal: [[1200, 0, .06, 'sine', .16, 1900]],
+      pdf: [[523, 0, .08, 'triangle', .26], [659, .08, .08, 'triangle', .26], [784, .16, .16, 'triangle', .26]],
+      html: [[440, 0, .07, 'square', .12], [554, .07, .07, 'square', .12], [659, .14, .07, 'square', .12], [880, .21, .14, 'square', .12]],
+      card: [[1047, 0, .1, 'sine', .22], [1319, .09, .1, 'sine', .22], [1568, .18, .22, 'sine', .22]],
+      jpg: [[1400, 0, .05, 'square', .1], [1800, .06, .05, 'square', .1], [1400, .12, .12, 'square', .1]],
+      share: [[600, 0, .12, 'sine', .22, 1300], [1300, .1, .14, 'sine', .2, 1800]],
+      copy: [[1500, 0, .03, 'square', .1], [1900, .05, .05, 'square', .1]],
+      cloud: [[500, 0, .08, 'sine', .26], [750, .08, .08, 'sine', .26], [1100, .16, .2, 'sine', .26]],
+      retry: [[600, 0, .06, 'sawtooth', .12], [800, .07, .06, 'sawtooth', .12], [1000, .14, .08, 'sawtooth', .12]],
+      power: [[300, 0, .08, 'triangle', .26], [600, .08, .1, 'triangle', .26]],
+      open: [[600, 0, .05, 'sine', .2], [900, .05, .08, 'sine', .2]],
+      close: [[900, 0, .05, 'sine', .2], [600, .05, .08, 'sine', .2]],
+      logout: [[700, 0, .1, 'triangle', .26], [520, .1, .1, 'triangle', .26], [380, .2, .2, 'triangle', .26]],
+      login: [[523, 0, .1, 'triangle', .28], [659, .1, .1, 'triangle', .28], [784, .2, .1, 'triangle', .28], [1047, .3, .28, 'triangle', .28]],
+      check: [[880, 0, .06, 'triangle', .28], [1320, .07, .16, 'triangle', .28]],
+      uncheck: [[660, 0, .06, 'triangle', .24], [440, .07, .14, 'triangle', .24]],
+      flip: [[600, 0, .07, 'sine', .22, 950], [950, .07, .07, 'sine', .2, 600]],
+      download: [[1000, 0, .07, 'triangle', .24, 600], [600, .08, .12, 'triangle', .24, 400]],
+      admin: [[440, 0, .07, 'square', .12], [880, .08, .07, 'square', .12], [660, .16, .14, 'square', .12]],
+      note: [[1100, 0, .05, 'sine', .2], [1100, .08, .05, 'sine', .2], [1400, .16, .08, 'sine', .2]]
+    };
     const SFX_VIBRATE = { scan: [70], scanDup: [50, 70, 50], saved: [40, 50, 90], fail: [250, 80, 250] };
     function playSfx(kind) {
       try { if (SFX_VIBRATE[kind] && navigator.vibrate) navigator.vibrate(SFX_VIBRATE[kind]); } catch (e) {}
@@ -1972,8 +2014,55 @@ window.Splash = (function () {
         else if (kind === 'offer') tone(660, 0, 0.12, 'sine', 0.25);
         else if (kind === 'confirm1') { tone(600, 0, 0.1, 'triangle', 0.3); tone(900, 0.1, 0.16, 'triangle', 0.3); }
         else if (kind === 'confirm2') { tone(880, 0, 0.12, 'square', 0.15); tone(660, 0.13, 0.12, 'square', 0.15); tone(900, 0.26, 0.5, 'sawtooth', 0.12, 110); }
+        else if (kind === 'shutter') { // rana kamera: dua klik noise pendek
+          [0, 0.07].forEach(d => {
+            const n = (audioCtx.sampleRate * 0.04) | 0, buf = audioCtx.createBuffer(1, n, audioCtx.sampleRate), ch = buf.getChannelData(0);
+            for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
+            const src = audioCtx.createBufferSource(), g = audioCtx.createGain();
+            src.buffer = buf; g.gain.value = 0.35; src.connect(g); g.connect(audioCtx.destination); src.start(t + d);
+          });
+        }
+        else if (SFX_BANK[kind]) SFX_BANK[kind].forEach(a => tone(...a));
       } catch (e) { /* suara opsional */ }
     }
+
+    // ===== Suara otomatis untuk SETIAP tombol: tiap aksi punya bunyi berbeda =====
+    (function () {
+      const ID = { modeCameraBtn: 'select', modeDeviceBtn: 'select', mirrorBtn: 'mirror', torchBtn: 'torch', stopScanBtn: 'camOff', autoSaveRetry: 'retry',
+        clearCancelBtn: 'cancel', bFlip: 'flip', bCk: 'check', bDl: 'download', bDel: 'del', bMore: 'open', admBtn: 'admin', cadj: 'note',
+        aNo: 'cancel', dNo: 'cancel', xNo: 'cancel', aYes: 'next', xYes: 'del', onlineOpenLink: 'open', vBack: 'close' };
+      const FN = { startScanner: 'camOn', stopScanner: 'camOff', cancelScanFlow: 'cancel', skipProductPhoto: 'skip', takeProductPhoto: 'shutter',
+        exportToPDF: 'pdf', exportToRawHTML: 'html', exportToCardHTML: 'card', exportAllJPG: 'jpg', exportItemJPG: 'jpg', shareAllJPG: 'share',
+        onlineShareLink: 'share', onlineCopyLink: 'copy', onlineCopyRules: 'copy', onlineSaveNow: 'cloud', onlineToggle: 'power', openOnline: 'open',
+        closeOnline: 'close', authLogout: 'logout', clearAllData: 'warn', deleteItem: 'del', undoQuickAdd: 'undo', toggleBarcodeBlur: 'reveal', setAutoDelay: 'select' };
+      const NEED = /^(exportToPDF|exportToRawHTML|exportToCardHTML|exportAllJPG|shareAllJPG|clearAllData)$/; // tanpa data: yang bunyi suara gagal saja
+      function kindOf(e) {
+        const b = e.target.closest && e.target.closest('button,a[href],summary,[onclick]');
+        if (!b || b.disabled || b.closest('#loginForm')) return '';
+        const oc = b.getAttribute('onclick') || '', fn = (/^\s*([A-Za-z0-9_]+)\(/.exec(oc) || [])[1] || '';
+        if (/event\.target===this/.test(oc)) return e.target === b ? 'close' : '';          // klik latar gelap modal
+        if (fn === 'stepAutoSaveLimit') return /-1/.test(oc) ? 'down' : 'up';
+        if (fn === 'clearFlowNext' || fn === 'handleStep3Skip') return '';                    // sudah punya suara sendiri
+        if (NEED.test(fn) && !(typeof stockList !== 'undefined' && stockList.length)) return '';
+        const f = b.form && b.form.getAttribute('onsubmit') || '';
+        let k = ID[b.id] || FN[fn];
+        if (!k && b.id === 'dYes') k = /batalkan/i.test(b.textContent) ? 'uncheck' : 'check';
+        if (!k && b.classList.contains('adjb')) k = b.classList.contains('m') ? 'down' : 'up';
+        if (!k && b.dataset.rk) k = 'open';
+        if (!k && b.dataset.del) k = 'warn';
+        if (!k && b.classList.contains('rl')) k = 'open';
+        if (!k && b.type === 'submit') return /handleStep[12]Submit/.test(f) ? 'next' : /handleManualSubmit/.test(f) ? 'add' : '';
+        if (!k && !/^(BUTTON|A|SUMMARY)$/.test(b.tagName)) return '';
+        return k || 'tap';
+      }
+      document.addEventListener('click', e => { const k = kindOf(e); if (k) playSfx(k); }, true);
+      document.addEventListener('change', e => {
+        const t = e.target; let k = '';
+        if (t.tagName === 'SELECT') k = 'select';
+        else if (t.type === 'checkbox') k = t.id === 'voiceModeToggle' ? (t.checked ? 'micOn' : 'micOff') : (t.checked ? 'on' : 'off');
+        if (k) playSfx(k);
+      }, true);
+    })();
 
     function renderClearModal() {
       const totalQty = stockList.reduce((a, it) => a + Number(it.qty), 0);
