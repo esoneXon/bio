@@ -2735,6 +2735,16 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
 .bcbox svg{display:block;width:100%;max-height:96px}
 .bcbox.two svg{max-height:74px}
 .bcstok svg{max-height:64px}
+.stkrow{display:flex;align-items:center;gap:6px;width:100%}
+.stkbc{flex:1;min-width:0}
+.adjb{flex:none;width:42px;height:42px;border-radius:50%;border:0;font:inherit;font-weight:800;font-size:14px;color:#fff;cursor:pointer}
+.adjb.m{background:#e11d48}
+.adjb.p{background:#10b981}
+.adjb:active{transform:scale(.9)}
+.adjn{margin-top:6px;width:100%;background:#fef3c7;border:1px solid #fcd34d;color:#92400e;border-radius:12px;padding:6px 10px;font-size:12px;font-weight:700;text-align:center}
+.qty.adj{background:#fde68a;color:#92400e}
+.adjsum{margin-left:6px;border:0;background:#fde68a;color:#92400e;font:inherit;font-size:11px;font-weight:800;border-radius:999px;padding:3px 10px;cursor:pointer}
+.adjn2{align-self:flex-start;margin-top:4px;font-style:normal;background:#fde68a;color:#92400e;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:700}
 .bl{display:block;font-size:10px;font-weight:800;letter-spacing:.12em;color:#94a3b8;align-self:flex-start}
 .err{font-size:12px;color:#e11d48}
 .big{padding:8px 0 4px}
@@ -2917,7 +2927,7 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
         <div class="rk${r.checked ? ' ok' : ''}">
           <a class="rl" href="${rackHref(room, r.id)}">
             <span class="rn">${esc(r.no ?? r.id)}</span>
-            <div class="ri"><b>Rak ${esc(r.no ?? r.id)}</b><span>${Number(r.count) || 0} item &middot; total stok ${Number(r.totalQty) || 0}</span><small>${esc(fmtTime(r.updatedAt))}${r.checked && r.checkedAt ? ' &middot; Dicek ' + esc(fmtTime(r.checkedAt)) : ''}</small></div>
+            <div class="ri"><b>Rak ${esc(r.no ?? r.id)}</b><span>${Number(r.count) || 0} item &middot; total stok ${Number(r.totalQty) || 0}</span><small>${esc(fmtTime(r.updatedAt))}${r.checked && r.checkedAt ? ' &middot; Dicek ' + esc(fmtTime(r.checkedAt)) : ''}</small>${Number(r.adjCount) > 0 ? `<em class="adjn2">\u270e ${Number(r.adjCount)} item disesuaikan</em>` : ''}</div>
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
           </a>
           <button class="rc" data-rk="${esc(r.id)}">${r.checked ? ICON_OK + 'Sudah dicek' : ICON_NO + 'Belum dicek &middot; ketuk untuk tandai'}</button>
@@ -2952,7 +2962,7 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
     shell(`<a class="back" href="${allHref(room)}">&lsaquo; Semua rak</a>
       <label class="search"><input id="cq" type="text" placeholder="Cari nama / barcode...">${ICON_SEARCH}</label>
       <h1>Rak ${esc(rak)}</h1>
-      <div class="views">${ICON_BOX}<span id="csub">Memuat…</span><span class="cnt" id="ccnt"></span></div>
+      <div class="views">${ICON_BOX}<span id="csub">Memuat…</span><button class="adjsum" id="cadj" style="display:none"></button><span class="cnt" id="ccnt"></span></div>
       <div class="track" id="ctrack"></div>
       <div class="none" id="cnone">Tidak ada barang yang cocok dengan pencarian.</div>
       <div class="chips" id="cchips"></div>
@@ -2985,6 +2995,8 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
     function updateCount() {
       const v = shown(), i = cur ? v.indexOf(cur) + 1 : 0, ck = D.filter(d => d.ck).length;
       $('csub').textContent = `${D.length} item \u00b7 total stok ${D.reduce((a, d) => a + d.q, 0)}` + (ck ? ` \u00b7 ${ck} dicek` : '');
+      const na = D.filter(d => d.adj).length, ca = $('cadj');
+      ca.style.display = na ? '' : 'none'; ca.textContent = '\u270e ' + na + ' catatan';
       setLive('ok'); $('ccnt').textContent = v.length ? i + ' / ' + v.length : '';
     }
     function nearest() {
@@ -3006,6 +3018,7 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
       svg.setAttribute('width', '100%'); svg.removeAttribute('height'); svg.setAttribute('style', 'width:100%;height:auto');
       return svg.outerHTML;
     }
+    const adjTxt = n => (n > 0 ? '+' : '\u2212') + Math.abs(n);
     function slideHtml(d, i) {
       let bc = '', sbc = '';
       const bcv = barcodeVariants(d.b);
@@ -3016,12 +3029,14 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
       return `<div class="slide" data-i="${i}">
         <div class="bcbox bctop${bcv.length > 1 ? ' two' : ''}"><small class="bl">BARCODE BARANG</small>${bc}</div>
         <div class="top">${face}<span class="no">${String(i + 1).padStart(2, '0')}</span>${d.ck ? '<span class="ckb">&#10003; Dicek</span>' : ''}
-        <span class="qty"><small>STOK</small><b class="${L >= 5 ? 's3' : L === 4 ? 's2' : ''}">${d.q}</b></span>
+        <span class="qty${d.adj ? ' adj' : ''}"><small>STOK</small><b class="${L >= 5 ? 's3' : L === 4 ? 's2' : ''}">${d.q}</b></span>
         <div class="cap"><div class="nm">${esc(d.n)}</div></div></div>
-        <div class="bcbox bcstok"><small class="bl">BARCODE STOK</small>${sbc}</div></div>`;
+        <div class="bcbox bcstok"><small class="bl">BARCODE STOK</small>
+          <div class="stkrow"><button class="adjb m" data-adj="-1" title="Kurangi 1">&minus;1</button><div class="stkbc">${sbc}</div><button class="adjb p" data-adj="1" title="Tambah 1">+1</button></div>
+          ${d.adj ? `<div class="adjn">Catatan: ${adjTxt(d.adj)} (stok awal ${d.base} &rarr; ${d.q})</div>` : ''}</div></div>`;
     }
     function render(cards) {
-      D = cards.map(c => ({ id: c.id, n: String(c.name || ''), b: String(c.barcode ?? ''), q: Number(c.qty) || 0, t: c.note && c.note !== '-' ? String(c.note) : '', w: String(c.timestamp || ''), th: c.thumb || '', ck: !!c.checked }));
+      D = cards.map(c => ({ id: c.id, n: String(c.name || ''), b: String(c.barcode ?? ''), q: Number(c.qty) || 0, t: c.note && c.note !== '-' ? String(c.note) : '', w: String(c.timestamp || ''), th: c.thumb || '', ck: !!c.checked, base: c.base != null ? Number(c.base) : null, adj: c.base != null ? (Number(c.qty) || 0) - Number(c.base) : 0 }));
       tr.innerHTML = D.map(slideHtml).join('');
       slides = [].slice.call(tr.children);
       slides.forEach(s => s.addEventListener('click', () => { if (s !== cur) s.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }));
@@ -3076,10 +3091,41 @@ h1{margin:20px 16px 4px;font-size:24px;font-weight:400;letter-spacing:-.01em;wor
         };
       });
     };
+    async function adjust(d, delta) {
+      if (d.q + delta < 0) { toast('Stok tidak bisa kurang dari 0'); return; }
+      try {
+        await f.fs.runTransaction(f.db, async tx => {
+          const cr = docRef(f, room, rak, 'cards', d.id), rr = docRef(f, room, rak);
+          const cs = await tx.get(cr), rs = await tx.get(rr);
+          if (!cs.exists()) throw new Error('hilang');
+          const c = cs.data(), q = Number(c.qty) || 0, nq = q + delta;
+          if (nq < 0) throw new Error('minus');
+          const base = c.base != null ? Number(c.base) : q;               // stok awal saat disimpan
+          const oldAdj = q - base, newAdj = nq - base, r = rs.exists() ? rs.data() : {};
+          tx.update(cr, { qty: nq, base, adjAt: f.fs.serverTimestamp() });
+          tx.update(rr, { totalQty: (Number(r.totalQty) || 0) + delta, adjCount: Math.max(0, (Number(r.adjCount) || 0) + ((newAdj !== 0 ? 1 : 0) - (oldAdj !== 0 ? 1 : 0))) });
+        });
+      } catch (e) { console.error(e); toast('Gagal mengubah stok'); }
+    }
+    tr.addEventListener('click', e => {
+      const b = e.target.closest('[data-adj]'); if (!b) return;
+      const s = b.closest('.slide'); if (!s || s !== cur) return;       // hanya kartu yang sedang aktif
+      adjust(D[+s.dataset.i], +b.dataset.adj);
+    });
+    $('cadj').onclick = () => {
+      panel.innerHTML = '<h2>Catatan perubahan stok</h2>';
+      D.filter(d => d.adj).forEach(d => {
+        const row = document.createElement('div'); row.className = 'row'; row.style.background = '#fef3c7'; row.style.borderRadius = '10px'; row.style.padding = '10px'; row.style.marginBottom = '6px'; row.style.borderTop = '0';
+        const a = document.createElement('span'); a.style.color = '#92400e'; a.textContent = d.n + ' (' + d.b + ')';
+        const b = document.createElement('span'); b.style.color = '#92400e'; b.textContent = adjTxt(d.adj) + ' (' + d.base + ' \u2192 ' + d.q + ')';
+        row.appendChild(a); row.appendChild(b); panel.appendChild(row);
+      });
+      sheet.classList.add('on');
+    };
     $('bMore').onclick = () => {
       if (!cur) return; const d = D[+cur.dataset.i]; panel.innerHTML = '';
       const h = document.createElement('h2'); h.textContent = d.n; panel.appendChild(h);
-      [['Barcode', d.b], ['Stok', String(d.q)], ['Catatan', d.t || '-'], ['Waktu', d.w || '-']].forEach(r => {
+      [['Barcode', d.b], ['Stok', String(d.q)]].concat(d.adj ? [['Perubahan stok', adjTxt(d.adj) + ' (awal ' + d.base + ')']] : [], [['Catatan', d.t || '-'], ['Waktu', d.w || '-']]).forEach(r => {
         const row = document.createElement('div'); row.className = 'row';
         const a = document.createElement('span'); a.textContent = r[0];
         const b = document.createElement('span'); b.textContent = r[1]; if (r[0] === 'Stok') b.className = 'stk';
