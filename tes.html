@@ -359,6 +359,13 @@ window.Splash = (function () {
           <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
         </label>
       </div>
+      <div class="flex items-center justify-between gap-3">
+        <div><p class="text-xs font-semibold text-slate-700">Input stok barang yang sudah discan</p><p class="text-[11px] text-slate-400">Jika mati: langsung tambah +1, suara menyebut total, ada tombol Urungkan 5 detik</p></div>
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input type="checkbox" id="switchAskDup" checked onchange="setFlowSetting('askDup', this.checked)" class="sr-only peer">
+          <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+        </label>
+      </div>
         </div>
       </div>
 
@@ -670,6 +677,16 @@ window.Splash = (function () {
       <span id="toastMessage">Pesan notifikasi</span>
     </div>
   </div>
+  <div id="undoToast" class="hidden fixed bottom-28 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-sm">
+    <div class="bg-slate-800 text-white rounded-xl shadow-xl overflow-hidden">
+      <div class="px-4 py-3 flex items-center gap-3 text-sm">
+        <i class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+        <span id="undoMsg" class="flex-1 min-w-0 break-words"></span>
+        <button onclick="undoQuickAdd()" class="shrink-0 px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-lg text-xs font-bold">Urungkan</button>
+      </div>
+      <div class="h-1 bg-slate-700"><div id="undoBar" class="h-full bg-amber-400" style="width:100%"></div></div>
+    </div>
+  </div>
 
   <script>
     // ===== State =====
@@ -886,14 +903,52 @@ window.Splash = (function () {
       return (c.startsWith('0') && t) ? [c, t] : [c];
     }
 
+    let dupCooldown = { code: '', until: 0 }, undoState = null, undoTimer = null;
+
+    // Barang sudah pernah discan & switch "Input stok" mati: langsung tambah +1, sebut total, beri tombol Urungkan 5 detik
+    function quickAddDuplicate() {
+      const code = currentScannedBarcode, it = stockList.find(i => i.barcode === code);
+      if (!it) { resumeScanner(); return; }
+      const prevQty = Number(it.qty) || 0, prevTime = it.timestamp, total = prevQty + 1;
+      it.qty = total; it.timestamp = new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' });
+      saveAndRefresh();
+      playSfx('scanDup');
+      const label = it.name && it.name !== it.barcode ? it.name : 'Barcode ' + it.barcode;
+      showUndoToast(`${label}: stok ${prevQty} + 1 = ${total}`, { barcode: code, prevQty, prevTime });
+      const finish = () => { dupCooldown = { code, until: Date.now() + 1500 }; resumeScanner(); }; // jeda agar barang yang sama tidak terhitung dua kali
+      setTimeout(() => speakText('Total ' + total, finish), 320);
+    }
+    function showUndoToast(msg, state) {
+      const el = document.getElementById('undoToast'), bar = document.getElementById('undoBar');
+      document.getElementById('undoMsg').textContent = msg;
+      undoState = state; clearTimeout(undoTimer);
+      el.classList.remove('hidden');
+      bar.style.transition = 'none'; bar.style.width = '100%'; void bar.offsetWidth;
+      bar.style.transition = 'width 5s linear'; bar.style.width = '0%';
+      undoTimer = setTimeout(hideUndoToast, 5000);
+    }
+    function hideUndoToast() { clearTimeout(undoTimer); undoState = null; document.getElementById('undoToast').classList.add('hidden'); }
+    function undoQuickAdd() {
+      const st = undoState; if (!st) return;
+      hideUndoToast();
+      try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+      const it = stockList.find(i => i.barcode === st.barcode);
+      if (!it) { showToast('Barang sudah tidak ada', 'error'); return; }
+      it.qty = st.prevQty; it.timestamp = st.prevTime;
+      saveAndRefresh();
+      showToast('Dibatalkan, stok kembali ' + st.prevQty, 'success');
+    }
+
     function onScanSuccess(decodedText) {
       if (scanMode === 'device' || !isScannerRunning || isScanBusy) return;
+      if (dupCooldown.code && dupCooldown.code === normalizeBarcode(decodedText) && Date.now() < dupCooldown.until) return;
       if (!confirmScan(decodedText)) return;
       isScanBusy = true;
       pauseScanner(true); // pembacaan barcode dijeda, video tetap hidup untuk foto produk
       currentScannedBarcode = normalizeBarcode(decodedText);
       currentScannedImage = '';
       if (stockList.some(i => i.barcode === currentScannedBarcode)) {
+        if (!settings.askDup) { quickAddDuplicate(); return; }
         // Barcode sudah pernah di-scan: tidak perlu foto lagi, cukup beri tahu lewat suara lalu lanjut isi stok
         playSfx('scanDup');
         showToast("Barang telah di scan", "success");
@@ -1173,15 +1228,15 @@ window.Splash = (function () {
 
     // ===== Pengaturan alur input (switch) =====
     function loadSettings() {
-      try { const s = JSON.parse(localStorage.getItem('stockSettings')) || {}; return { askName: s.askName !== false, askNote: s.askNote !== false }; }
-      catch (e) { return { askName: true, askNote: true }; }
+      try { const s = JSON.parse(localStorage.getItem('stockSettings')) || {}; return { askName: s.askName !== false, askNote: s.askNote !== false, askDup: s.askDup !== false }; }
+      catch (e) { return { askName: true, askNote: true, askDup: true }; }
     }
     const settings = loadSettings();
 
     function setFlowSetting(key, val) {
       settings[key] = val;
       try { localStorage.setItem('stockSettings', JSON.stringify(settings)); } catch (e) {}
-      showToast((key === 'askName' ? 'Input nama ' : 'Catatan tambahan ') + (val ? 'diaktifkan' : 'dilewati'), "success");
+      showToast(({ askName: 'Input nama ', askNote: 'Catatan tambahan ', askDup: 'Input stok barang yang sudah discan ' }[key] || key + ' ') + (val ? 'diaktifkan' : 'dilewati'), "success");
     }
 
     // Tinggi kartu ekspor dipakai kamera agar tidak saling menimpa
@@ -1196,6 +1251,7 @@ window.Splash = (function () {
       if (window.ResizeObserver) new ResizeObserver(syncExportBarHeight).observe(document.getElementById('exportBar'));
       document.getElementById('switchAskName').checked = settings.askName;
       document.getElementById('switchAskNote').checked = settings.askNote;
+      document.getElementById('switchAskDup').checked = settings.askDup;
     });
 
     function openQtyStep() {
