@@ -44,7 +44,9 @@
     /* Kamera menempel tepat di bawah kartu ekspor */
     #cameraCard { top: calc(var(--exp-h, 56px) + 8px); }
 
-    /* Ukuran Kamera Scanner Ringkas */
+    /* Ukuran Kamera Scanner Ringkas: frame tetap rasio 2:1 (maks 480px lebar), video dipotong di tengah, tidak membesar */
+    #readerFrame { position: relative; width: 100%; max-width: 480px; margin: 0 auto; aspect-ratio: 2 / 1; overflow: hidden; }
+    #reader { position: absolute !important; left: 0; right: 0; top: 50%; transform: translateY(-50%); }
     #reader video { border-radius: 12px; }
 
     /* Mode ekspor PDF */
@@ -290,8 +292,8 @@ window.Splash = (function () {
         <button type="button" id="mirrorBtn" onclick="toggleMirror(); this.blur()" aria-pressed="false"></button>
 
         <!-- Box Frame Reader Kamera -->
-        <div class="bg-slate-900 rounded-xl overflow-hidden relative min-h-[200px] flex items-center justify-center border border-slate-800">
-          <div id="reader" class="w-full min-h-[200px]"></div>
+        <div id="readerFrame" class="bg-slate-900 rounded-xl border border-slate-800">
+          <div id="reader" class="w-full"></div>
           <button id="torchBtn" onclick="toggleTorch()" title="Senter" aria-pressed="false" class="hidden absolute top-2 right-2 z-20 w-10 h-10 rounded-full bg-slate-800/80 text-white border border-white/20 flex items-center justify-center shadow"><i class="fa-solid fa-bolt"></i></button>
           
           <div id="scannerOverlay" class="absolute inset-0 bg-slate-900/90 flex flex-col items-center justify-center p-4 text-center z-10">
@@ -1012,11 +1014,51 @@ window.Splash = (function () {
       upd(); autoTick = setInterval(upd, 100);
       autoTimer = setTimeout(autoShotNow, total);
     }
+    // Cek kualitas frame: terang rata-rata (0-255) & ketajaman (varians Laplacian). Ambang bisa disetel sesuai kamera.
+    const Q_MIN_BRIGHT = 40, Q_MIN_SHARP = 30;
+    function videoQuality() {
+      try {
+        const v = document.querySelector('#reader video');
+        if (!v || !v.videoWidth) return null;
+        const w = 160, h = Math.max(8, Math.round(v.videoHeight * w / v.videoWidth));
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(v, 0, 0, w, h);
+        const d = ctx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
+        let sum = 0;
+        for (let i = 0; i < w * h; i++) { g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; sum += g[i]; }
+        const bright = sum / (w * h);
+        let m = 0, m2 = 0, n = 0;
+        for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+          const k = y * w + x, l = 4 * g[k] - g[k - 1] - g[k + 1] - g[k - w] - g[k + w];
+          m += l; m2 += l * l; n++;
+        }
+        const sharp = m2 / n - (m / n) * (m / n);
+        const dark = bright < Q_MIN_BRIGHT, blur = sharp < Q_MIN_SHARP;
+        return { ok: !dark && !blur, dark, blur, score: Math.min(bright / Q_MIN_BRIGHT, 1) + Math.min(sharp / Q_MIN_SHARP, 3) };
+      } catch (e) { return null; }
+    }
+    // Potret; jika gelap/buram, tunggu sebentar lalu potret ulang 1x dan pakai hasil terbaik
+    function captureWithCheck(code, done) {
+      const q1 = videoQuality(), img1 = captureScanFrame();
+      if (!q1 || q1.ok) { done(img1); return; }
+      showToast(q1.dark ? 'Foto terlalu gelap, memotret ulang\u2026' : 'Foto buram, memotret ulang\u2026', 'error');
+      setTimeout(() => {
+        if (!isScanBusy || currentScannedBarcode !== code) return; // sudah dibatalkan
+        const q2 = videoQuality(), img2 = captureScanFrame();
+        const useSecond = img2 && (!img1 || !q2 || q2.score >= q1.score);
+        if (q2 && !q2.ok) showToast('Foto masih kurang jelas, tetap dipakai', 'error');
+        done(useSecond ? img2 : img1);
+      }, 700);
+    }
+
     function autoShotNow() {
       cancelAutoShot();
       if (!isScanBusy) return; // sudah dibatalkan
       const code = currentScannedBarcode;
-      const img = captureScanFrame();
+      captureWithCheck(code, img => finishAutoShot(code, img));
+    }
+    function finishAutoShot(code, img) {
       if (settings.autoJepret && !settings.autoShot) {
         // Auto jepret saja: foto diambil otomatis, lalu alur biasa (nama -> stok -> catatan)
         if (!img) showToast('Gagal memotret, lanjut tanpa foto', 'error');
@@ -1072,7 +1114,7 @@ window.Splash = (function () {
       try {
         if (typeof Html5Qrcode === 'undefined') throw new Error('Library scanner gagal dimuat (cek koneksi internet).');
         if (!html5QrcodeScanner) html5QrcodeScanner = new Html5Qrcode("reader", { formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E, Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.QR_CODE], experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
-        const config = { fps: 15, qrbox: (vw, vh) => ({ width: Math.floor(vw * 0.9), height: Math.floor(Math.min(vh * 0.45, 200)) }) };
+        const config = { fps: 15, qrbox: (vw, vh) => { const fh = (document.getElementById('readerFrame') || {}).clientHeight || vh; return { width: Math.floor(vw * 0.9), height: Math.floor(Math.min(vh * 0.45, 200, fh * 0.8)) }; } };
         const tiers = selectedDeviceId ? [selectedDeviceId] : [{ facingMode: "environment" }, { facingMode: "user" }];
         let started = false, lastErr = null;
         for (const t of tiers) {
@@ -1493,6 +1535,7 @@ window.Splash = (function () {
       stopVoiceListening();
       const isNew = upsertItem(currentScannedBarcode, currentScannedName, currentScannedQty, note, currentScannedImage);
       showToast(isNew ? "Barang baru berhasil ditambahkan!" : "Stok barang berhasil diperbarui!", "success");
+      playSfx('saved');
       saveAndRefresh();
       document.getElementById('modalStep3').classList.add('hidden');
       resumeScanner();
@@ -1642,7 +1685,10 @@ window.Splash = (function () {
     // ===== Tawaran hapus data setelah membagikan (dengan 2x konfirmasi + efek suara) =====
     let clearStage = 0, audioCtx = null;
 
+    // Getar penanda: baru = 1 pendek, barang lama = 2 pendek, tersimpan = naik, gagal = 2 panjang
+    const SFX_VIBRATE = { scan: [70], scanDup: [50, 70, 50], saved: [40, 50, 90], fail: [250, 80, 250] };
     function playSfx(kind) {
+      try { if (SFX_VIBRATE[kind] && navigator.vibrate) navigator.vibrate(SFX_VIBRATE[kind]); } catch (e) {}
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
@@ -1662,6 +1708,8 @@ window.Splash = (function () {
         };
         if (kind === 'scan') tone(1850, 0, 0.13, 'square', 0.18);
         else if (kind === 'scanDup') { tone(1300, 0, 0.1, 'square', 0.18); tone(1300, 0.16, 0.1, 'square', 0.18); }
+        else if (kind === 'saved') { tone(700, 0, 0.09, 'triangle', 0.28); tone(1000, 0.1, 0.16, 'triangle', 0.28); }
+        else if (kind === 'fail') tone(260, 0, 0.32, 'sawtooth', 0.2, 110);
         else if (kind === 'offer') tone(660, 0, 0.12, 'sine', 0.25);
         else if (kind === 'confirm1') { tone(600, 0, 0.1, 'triangle', 0.3); tone(900, 0.1, 0.16, 'triangle', 0.3); }
         else if (kind === 'confirm2') { tone(880, 0, 0.12, 'square', 0.15); tone(660, 0.13, 0.12, 'square', 0.15); tone(900, 0.26, 0.5, 'sawtooth', 0.12, 110); }
@@ -1722,6 +1770,7 @@ window.Splash = (function () {
 
     function showToast(message, type = "success") {
       const toast = document.getElementById('toast'), icon = document.getElementById('toastIcon');
+      if (type === 'error') playSfx('fail');
       document.getElementById('toastMessage').innerText = message;
       icon.className = type === "success" ? "fa-solid fa-circle-check text-emerald-400 text-lg" : "fa-solid fa-circle-exclamation text-rose-400 text-lg";
       toast.classList.remove('translate-y-20', 'opacity-0');
