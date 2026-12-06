@@ -367,11 +367,20 @@ window.Splash = (function () {
         </label>
       </div>
       <div class="flex items-center justify-between gap-3">
-        <div><p class="text-xs font-semibold text-slate-700">Mode auto (potret otomatis)</p><p class="text-[11px] text-slate-400">Jika hidup: barcode terbaca, 1,5 detik lalu memotret sendiri, stok langsung 1 (tanpa input)</p></div>
+        <div><p class="text-xs font-semibold text-slate-700">Mode auto (potret otomatis)</p><p class="text-[11px] text-slate-400">Jika hidup: barcode terbaca, hitung mundur lalu memotret sendiri, stok langsung 1 (tanpa input)</p></div>
         <label class="relative inline-flex items-center cursor-pointer shrink-0">
           <input type="checkbox" id="switchAutoShot" onchange="setFlowSetting('autoShot', this.checked)" class="sr-only peer">
           <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
         </label>
+      </div>
+      <div id="autoDelayBox" class="hidden">
+        <p class="text-[11px] font-semibold text-slate-600 mb-1.5">Waktu jepret setelah barcode terbaca</p>
+        <div class="grid grid-cols-4 gap-2">
+          <button type="button" data-d="0.5" onclick="setAutoDelay(0.5)" class="autoDelayBtn py-2 rounded-lg text-xs font-bold border transition">0,5 dtk</button>
+          <button type="button" data-d="1" onclick="setAutoDelay(1)" class="autoDelayBtn py-2 rounded-lg text-xs font-bold border transition">1 dtk</button>
+          <button type="button" data-d="1.5" onclick="setAutoDelay(1.5)" class="autoDelayBtn py-2 rounded-lg text-xs font-bold border transition">1,5 dtk</button>
+          <button type="button" data-d="2" onclick="setAutoDelay(2)" class="autoDelayBtn py-2 rounded-lg text-xs font-bold border transition">2 dtk</button>
+        </div>
       </div>
         </div>
       </div>
@@ -975,7 +984,7 @@ window.Splash = (function () {
       if (settings.autoShot) startAutoShot(); else setPhotoMode(false);
     }
 
-    // ===== Mode auto: hitung mundur 1,5 dtk -> potret sendiri -> simpan dengan stok 1 =====
+    // ===== Mode auto: hitung mundur (0,5 / 1 / 1,5 / 2 dtk) -> potret sendiri -> simpan dengan stok 1 =====
     let autoTimer = null, autoTick = null;
     function setPhotoMode(auto) {
       document.getElementById('photoManual').classList.toggle('hidden', auto);
@@ -986,9 +995,9 @@ window.Splash = (function () {
     function startAutoShot() {
       setPhotoMode(true);
       cancelAutoShot();
-      const total = 1500, t0 = Date.now(), cnt = document.getElementById('autoCount'), bar = document.getElementById('autoBar');
+      const total = settings.autoDelay * 1000, t0 = Date.now(), cnt = document.getElementById('autoCount'), bar = document.getElementById('autoBar');
       bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth;
-      bar.style.transition = 'width 1.5s linear'; bar.style.width = '100%';
+      bar.style.transition = `width ${settings.autoDelay}s linear`; bar.style.width = '100%';
       const upd = () => { cnt.textContent = (Math.max(0, total - (Date.now() - t0)) / 1000).toFixed(1); };
       upd(); autoTick = setInterval(upd, 100);
       autoTimer = setTimeout(autoShotNow, total);
@@ -1276,14 +1285,30 @@ window.Splash = (function () {
 
     // ===== Pengaturan alur input (switch) =====
     function loadSettings() {
-      try { const s = JSON.parse(localStorage.getItem('stockSettings')) || {}; return { askName: s.askName !== false, askNote: s.askNote !== false, askDup: s.askDup !== false, autoShot: s.autoShot === true }; }
-      catch (e) { return { askName: true, askNote: true, askDup: true, autoShot: false }; }
+      try { const s = JSON.parse(localStorage.getItem('stockSettings')) || {}; return { askName: s.askName !== false, askNote: s.askNote !== false, askDup: s.askDup !== false, autoShot: s.autoShot === true, autoDelay: [0.5, 1, 1.5, 2].includes(+s.autoDelay) ? +s.autoDelay : 1.5 }; }
+      catch (e) { return { askName: true, askNote: true, askDup: true, autoShot: false, autoDelay: 1.5 }; }
     }
     const settings = loadSettings();
+
+    function updateAutoDelayUI() {
+      document.getElementById('autoDelayBox').classList.toggle('hidden', !settings.autoShot);
+      document.querySelectorAll('.autoDelayBtn').forEach(b => {
+        const on = +b.dataset.d === settings.autoDelay;
+        b.classList.toggle('bg-indigo-600', on); b.classList.toggle('text-white', on); b.classList.toggle('border-indigo-600', on);
+        b.classList.toggle('bg-slate-50', !on); b.classList.toggle('text-slate-600', !on); b.classList.toggle('border-slate-300', !on);
+      });
+    }
+    function setAutoDelay(v) {
+      settings.autoDelay = v;
+      try { localStorage.setItem('stockSettings', JSON.stringify(settings)); } catch (e) {}
+      updateAutoDelayUI();
+      showToast('Waktu jepret ' + String(v).replace('.', ',') + ' detik', 'success');
+    }
 
     function setFlowSetting(key, val) {
       settings[key] = val;
       try { localStorage.setItem('stockSettings', JSON.stringify(settings)); } catch (e) {}
+      if (key === 'autoShot') updateAutoDelayUI();
       showToast(({ askName: 'Input nama ', askNote: 'Catatan tambahan ', askDup: 'Input stok barang yang sudah discan ', autoShot: 'Mode auto ' }[key] || key + ' ') + (val ? 'diaktifkan' : (key === 'autoShot' ? 'dimatikan' : 'dilewati')), "success");
     }
 
@@ -1301,6 +1326,7 @@ window.Splash = (function () {
       document.getElementById('switchAskNote').checked = settings.askNote;
       document.getElementById('switchAskDup').checked = settings.askDup;
       document.getElementById('switchAutoShot').checked = settings.autoShot;
+      updateAutoDelayUI();
     });
 
     function openQtyStep() {
